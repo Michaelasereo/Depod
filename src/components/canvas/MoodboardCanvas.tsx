@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { arrange, setLocked, type StarterLayout, type Tile, setCrop, type Crop } from "@/lib/bento/layout";
+import { arrange, setLocked, type StarterLayout, type Tile, setCrop, type Crop, colsOf, gridWidth } from "@/lib/bento/layout";
 import type { BentoDoc } from "@/lib/bento/doc";
 import { isImage, prepare, type Prepared } from "@/lib/upload/prepare";
 import { takeParkedFiles } from "@/lib/upload/pending";
@@ -335,7 +335,10 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
   const bentoRows = doc.tiles.reduce((m, t) => Math.max(m, t.y + t.h), 0);
   const bentoH = 40 + (bentoRows ? bentoRows * (ROW_H + GAP) - GAP + 24 : 640);
   const worldH = TOP + Math.max(refHeight, bentoH) + 140;
-  const { ref: viewportRef, view, panning, grab, zoomIn, zoomOut, handlers } = useViewport({ width: WORLD_W, height: Math.min(worldH, 900) }, tool === "hand");
+  // 20i: a wider bento widens the world, and the canvas zooms out to fit it.
+  const bentoW = gridWidth(colsOf(doc.tiles)) + 24;
+  const worldW = Math.max(WORLD_W, BENTO_X + bentoW + 48);
+  const { ref: viewportRef, view, panning, grab, zoomIn, zoomOut, handlers } = useViewport({ width: worldW, height: Math.min(worldH, 900) }, tool === "hand");
 
   const ready = images.filter((i) => !i.status);
   const tileOrder = [...doc.tiles].sort((a, b) => a.y - b.y || a.x - b.x).map((t) => t.imageId);
@@ -367,7 +370,7 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
           className="absolute left-0 top-0 origin-top-left"
           style={{
             transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
-            width: WORLD_W,
+            width: worldW,
             height: worldH,
             pointerEvents: grab ? "none" : undefined,
           }}
@@ -398,7 +401,7 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
               onComment={(id) => (setCommentsOpen(true), setThread(null), setComposing({ imageId: id }))}
             />
           </div>
-          <div className="absolute" style={{ left: BENTO_X, top: TOP + 8, width: BENTO_WIDTH }}>
+          <div className="absolute" style={{ left: BENTO_X, top: TOP + 8, width: bentoW }}>
             <BentoPanel
               tiles={doc.tiles}
               images={byId}

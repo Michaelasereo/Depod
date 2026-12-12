@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { bentoHeight, tileRect, type Crop, type StarterLayout, type Tile } from "@/lib/bento/layout";
+import { bentoHeight, tileRect, colsOf, gridWidth, type Crop, type StarterLayout, type Tile } from "@/lib/bento/layout";
 import { STARTERS } from "@/lib/bento/doc";
 import { Icon } from "../icon/Icon";
 import { Button, IconButton } from "../ui/Button";
@@ -305,15 +305,18 @@ export function BentoPanel({
   const menuRef = useClickAway(!!menu, () => setMenu(null));
   const frameRef = useRef<HTMLDivElement>(null);
 
-  const inner = width - PAD * 2;
-  // Narrower bentos keep the same cell proportions.
-  const rowH = Math.round((ROW_H * width) / BENTO_WIDTH);
+  // `width` is the size of a 4-column bento; a wider bento (20i) adds columns at the same cell size.
+  const k = width / BENTO_WIDTH;
+  const cols = colsOf(tiles);
+  const panelWidth = Math.round((gridWidth(cols) + PAD * 2) * k);
+  const inner = panelWidth - PAD * 2;
+  const rowH = Math.round(ROW_H * k);
   const height = Math.max(bentoHeight(tiles, { gap: GAP, rowHeight: rowH }), 0);
   const allLocked = tiles.length > 0 && tiles.every((t) => t.locked);
   const menuTile = menu ? tiles.find((t) => t.imageId === menu.id) : undefined;
 
   return (
-    <section aria-label="Bento" className="flex flex-col gap-3" style={{ width }}>
+    <section aria-label="Bento" className="flex flex-col gap-3" style={{ width: panelWidth }}>
       <header className="flex h-7 items-center justify-between">
         <span className="flex items-center gap-2.5">
           <span className="text-label-13 text-text-primary">{title}</span>
@@ -418,7 +421,7 @@ export function BentoPanel({
                 key={t.imageId}
                 tile={t}
                 img={images.get(t.imageId)}
-                rect={tileRect(t, { width: inner, gap: GAP, rowHeight: rowH })}
+                rect={tileRect(t, { width: inner, cols, gap: GAP, rowHeight: rowH })}
                 canEdit={canEdit && !commentMode}
                 pin={pins?.get(t.imageId)}
                 commentMode={commentMode}
@@ -429,7 +432,7 @@ export function BentoPanel({
                 onCrop={onCrop ? () => setCropping(t.imageId) : undefined}
                 onMenu={(r) => {
                   const f = frameRef.current!.getBoundingClientRect();
-                  const scale = f.width / width;
+                  const scale = f.width / panelWidth;
                   setMenu({
                     id: t.imageId,
                     x: (r.right - f.left) / scale,
@@ -444,10 +447,10 @@ export function BentoPanel({
                 img={images.get(cropping)!}
                 rect={tileRect(
                   tiles.find((t) => t.imageId === cropping)!,
-                  { width: inner, gap: GAP, rowHeight: rowH },
+                  { width: inner, cols, gap: GAP, rowHeight: rowH },
                 )}
                 initial={tiles.find((t) => t.imageId === cropping)!.crop}
-                scale={() => (frameRef.current ? frameRef.current.getBoundingClientRect().width / width : 1)}
+                scale={() => (frameRef.current ? frameRef.current.getBoundingClientRect().width / panelWidth : 1)}
                 onCancel={() => setCropping(null)}
                 onDone={(c) => {
                   onCrop(cropping, c);

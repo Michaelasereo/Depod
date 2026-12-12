@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrange, cropBox, bentoHeight, setLocked, tileRect, type BentoImage, type StarterLayout, type Tile } from "./layout";
+import { arrange, colsOf, cropBox, bentoHeight, setLocked, tileRect, type BentoImage, type StarterLayout, type Tile } from "./layout";
 
 const imgs = (n: number, seed = 7): BentoImage[] => {
   let s = seed;
@@ -8,7 +8,7 @@ const imgs = (n: number, seed = 7): BentoImage[] => {
 };
 
 /** Every image once, no overlaps, inside the columns, and no holes above the last row. */
-function check(tiles: Tile[], images: BentoImage[], cols = 4) {
+function check(tiles: Tile[], images: BentoImage[], cols = colsOf(tiles)) {
   expect(tiles.map((t) => t.imageId).sort()).toEqual(images.map((i) => i.id).sort());
   const seen = new Map<string, string>();
   for (const t of tiles) {
@@ -58,9 +58,14 @@ describe("arrange", () => {
     expect(t.h).toBeGreaterThanOrEqual(2);
   });
 
-  it("hero-top spans the full width at the top", () => {
-    const t = arrange(imgs(8), { starter: "hero-top", seed: 3 }).find((t) => t.x === 0 && t.y === 0)!;
-    expect(t.w).toBe(4);
+  it("hero-top spans the full width at the top while the bento is 4 columns", () => {
+    // A wide first image gets the full-width hero.
+    const tiles = arrange(
+      Array.from({ length: 3 }, (_, i) => ({ id: `w${i}`, ratio: 1.8 })),
+      { starter: "hero-top", seed: 3 },
+    );
+    const t = tiles.find((t) => t.x === 0 && t.y === 0)!;
+    expect(t.w).toBe(colsOf(tiles));
   });
 
   it("even-grid keeps every tile the same size and the images in order", () => {
@@ -159,4 +164,25 @@ describe("tile shapes follow the images (20h)", () => {
       height: 800,
     });
   });
+});
+
+describe("the bento grows wider, not longer (20i)", () => {
+  const rows = (t: Tile[]) => t.reduce((m, x) => Math.max(m, x.y + x.h), 0);
+  it("stays 4 columns while it's up to 3 rows tall", () => {
+    const tiles = arrange(imgs(7), { starter: "mosaic", seed: 1 });
+    if (rows(tiles) <= 3) expect(colsOf(tiles)).toBe(4);
+  });
+  for (const n of [14, 20, 30]) {
+    it(`${n} images grow sideways: 3 rows, or at least 16:9, with no gaps`, () => {
+      const images = imgs(n);
+      for (const starter of starters) {
+        const tiles = arrange(images, { starter, seed: 4 });
+        const r = rows(tiles);
+        const c = colsOf(tiles);
+        expect(c).toBeLessThanOrEqual(12);
+        expect(r <= 3 || (c * 170 + (c - 1) * 8) / (r * 196 + (r - 1) * 8) >= 16 / 9 || c === 12).toBe(true);
+        expect(check(tiles, images)).toEqual([]);
+      }
+    });
+  }
 });

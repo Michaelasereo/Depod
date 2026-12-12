@@ -1,13 +1,13 @@
 "use client";
 
-import { bentoHeight, tileRect, type Tile, cropBox } from "./layout";
+import { bentoHeight, colsOf, cropBox, gridWidth, tileRect, type Tile } from "./layout";
 
 /*
  * PNG export of the bento (Figma 15, 41a, 41b).
- * Sizes follow the Figma dialog: "1x" is twice the on-screen bento (1456 px wide), "2x" is four times (2912 px).
+ * Sizes follow the Figma dialog: "1x" is twice the on-screen bento (1456 px wide for 4 columns), "2x" is four times.
+ * A wider bento (20i) exports wider: the PNG keeps the shape you see.
  * Images fill their tiles and follow each tile's crop, like the canvas. Free plans always get the "Made with Depod" mark.
  */
-const BENTO_W = 728;
 const PAD = 12;
 const GAP = 8;
 const ROW_H = 196;
@@ -15,15 +15,20 @@ const RADIUS = 12;
 const MAX_SIDE = 16384; // stay well inside browser canvas limits
 export const LARGE_TILE_COUNT = 100;
 
+/** On-screen width of the bento, padding included (728 for 4 columns). */
+const bentoW = (tiles: Tile[]) => gridWidth(colsOf(tiles)) + PAD * 2;
+
 export function exportSize(tiles: Tile[], size: 1 | 2) {
   const k = size * 2;
+  const BENTO_W = bentoW(tiles);
   const h = bentoHeight(tiles, { gap: GAP, rowHeight: ROW_H }) + PAD * 2;
   return { width: BENTO_W * k, height: Math.round(h * k) };
 }
 
 /** 41a: big bentos export at 1x only. */
 export function forcedOneX(tiles: Tile[]) {
-  return tiles.length > LARGE_TILE_COUNT || exportSize(tiles, 2).height > MAX_SIDE;
+  const s = exportSize(tiles, 2);
+  return tiles.length > LARGE_TILE_COUNT || s.height > MAX_SIDE || s.width > MAX_SIDE;
 }
 
 const load = (src: string) =>
@@ -60,6 +65,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 export async function renderBento(tiles: Tile[], loaded: Map<string, HTMLImageElement>, opts: { size: 1 | 2; mark: boolean }): Promise<Blob> {
   const k = opts.size * 2;
+  const BENTO_W = bentoW(tiles);
+  const cols = colsOf(tiles);
   const { width, height } = exportSize(tiles, opts.size);
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -71,7 +78,7 @@ export async function renderBento(tiles: Tile[], loaded: Map<string, HTMLImageEl
   ctx.imageSmoothingQuality = "high";
 
   for (const t of tiles) {
-    const r = tileRect(t, { width: BENTO_W - PAD * 2, gap: GAP, rowHeight: ROW_H });
+    const r = tileRect(t, { width: BENTO_W - PAD * 2, cols, gap: GAP, rowHeight: ROW_H });
     const x = PAD + r.left;
     const y = PAD + r.top;
     const img = loaded.get(t.imageId);

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { TileImage } from "./CropTile";
-import { arrange, bentoHeight, setLocked, tileRect, type Tile, setCrop, type Crop } from "@/lib/bento/layout";
+import { arrange, bentoHeight, setLocked, tileRect, type Tile, setCrop, type Crop, colsOf, gridWidth } from "@/lib/bento/layout";
 import type { BentoDoc } from "@/lib/bento/doc";
 import { Badge, Toast } from "../ui/display";
 import { Button } from "../ui/Button";
@@ -57,7 +57,9 @@ function BoardCard({
   selectedIds: () => string[];
 }) {
   const inner = CARD_W - 24;
-  const rowH = Math.round((196 * inner) / 704);
+  // A wide moodboard (20i) shows whole in the card, at smaller cells.
+  const cols = colsOf(board.tiles);
+  const rowH = Math.round((196 * inner) / gridWidth(cols));
   const h = bentoHeight(board.tiles, { gap: 6, rowHeight: rowH });
   const byId = new Map(board.images.map((i) => [i.id, i]));
   return (
@@ -85,7 +87,7 @@ function BoardCard({
         <div className="relative" style={{ height: h }}>
           {board.tiles.map((t) => {
             const img = byId.get(t.imageId);
-            const r = tileRect(t, { width: inner, gap: 6, rowHeight: rowH });
+            const r = tileRect(t, { width: inner, cols, gap: 6, rowHeight: rowH });
             const on = selected.has(t.imageId);
             return (
               <button
@@ -263,7 +265,9 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
   const rowH = Math.round((196 * BENTO_W) / 728);
   const bentoH = 40 + (doc.tiles.length ? bentoHeight(doc.tiles, { gap: 8, rowHeight: rowH }) + 24 : 400) + 40;
   const worldH = TOP + Math.max(...colH, bentoH) + 140;
-  const { ref: viewportRef, view, panning, grab, zoomIn, zoomOut, handlers } = useViewport({ width: WORLD_W, height: Math.min(worldH, 900) }, tool === "hand");
+  // 20i: a wider project bento widens the world, and the canvas zooms out to fit it.
+  const worldW = Math.max(WORLD_W, BENTO_X + Math.round(((gridWidth(colsOf(viewing ? viewing.tiles : doc.tiles)) + 24) * BENTO_W) / 728) + 48);
+  const { ref: viewportRef, view, panning, grab, zoomIn, zoomOut, handlers } = useViewport({ width: worldW, height: Math.min(worldH, 900) }, tool === "hand");
 
   const toggleReaction = (boardId: string, emoji: string, on: boolean) => {
     if (!data.me || !api.react) return;
@@ -310,7 +314,7 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
             className="absolute left-0 top-0 origin-top-left"
             style={{
               transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
-              width: WORLD_W,
+              width: worldW,
               height: worldH,
               pointerEvents: grab ? "none" : undefined,
             }}
