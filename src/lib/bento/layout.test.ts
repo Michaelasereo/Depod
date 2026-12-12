@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrange, bentoHeight, setLocked, tileRect, type BentoImage, type StarterLayout, type Tile } from "./layout";
+import { arrange, cropBox, bentoHeight, setLocked, tileRect, type BentoImage, type StarterLayout, type Tile } from "./layout";
 
 const imgs = (n: number, seed = 7): BentoImage[] => {
   let s = seed;
@@ -119,5 +119,44 @@ describe("pixels", () => {
     const r = tileRect({ imageId: "a", x: 1, y: 0, w: 2, h: 1, locked: false }, { width: 704, gap: 8, rowHeight: 196 });
     expect(r).toEqual({ left: 178, top: 0, width: 348, height: 196 });
     expect(bentoHeight([{ imageId: "a", x: 0, y: 0, w: 2, h: 2, locked: false }], { gap: 8, rowHeight: 196 })).toBe(400);
+  });
+});
+
+describe("tile shapes follow the images (20h)", () => {
+  const phone = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, ratio: 0.46 }));
+  const wide = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `w${i}`, ratio: 1.9 }));
+  const shape = (t: { w: number; h: number }) => (t.w * 170 + (t.w - 1) * 8) / (t.h * 196 + (t.h - 1) * 8);
+
+  for (const starter of ["hero-left", "mosaic", "hero-top"] as const) {
+    it(`${starter}: phone screenshots get tall tiles and wide images wide tiles`, () => {
+      const images = [...phone(6), ...wide(4)];
+      const tiles = arrange(images, { starter, seed: 3 });
+      expect(check(tiles, images)).toEqual([]);
+      const off = tiles.filter((t) => Math.abs(Math.log((t.imageId.startsWith("p") ? 0.46 : 1.9) / shape(t))) > Math.log(2));
+      // Hole filling may stretch the odd tile, but nearly every image keeps its proportions within 2×.
+      expect(off.length).toBeLessThanOrEqual(1);
+    });
+  }
+
+  it("a tile keeps its crop when its shape stays, and loses it when the shape changes", () => {
+    const images = phone(5);
+    const first = arrange(images, { starter: "mosaic", seed: 1 }).map((t) => ({ ...t, crop: { x: 0.2, y: 0.1, zoom: 1.5 } }));
+    const next = arrange(images, { starter: "mosaic", seed: 2, previous: first });
+    for (const t of next) {
+      const p = first.find((f) => f.imageId === t.imageId)!;
+      if (p.w === t.w && p.h === t.h) expect(t.crop).toEqual(p.crop);
+      else expect(t.crop).toBeUndefined();
+    }
+  });
+
+  it("cropBox covers the tile at zoom 1 and moves with x and y", () => {
+    const b = cropBox({ width: 200, height: 200 }, { width: 400, height: 800 });
+    expect(b).toEqual({ left: 0, top: -100, width: 200, height: 400 });
+    expect(cropBox({ width: 200, height: 200 }, { width: 400, height: 800 }, { x: 0.5, y: 0, zoom: 2 })).toEqual({
+      left: -100,
+      top: 0,
+      width: 400,
+      height: 800,
+    });
   });
 });

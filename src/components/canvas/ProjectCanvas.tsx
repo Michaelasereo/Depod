@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { arrange, bentoHeight, setLocked, tileRect, type Tile } from "@/lib/bento/layout";
+import { TileImage } from "./CropTile";
+import { arrange, bentoHeight, setLocked, tileRect, type Tile, setCrop, type Crop } from "@/lib/bento/layout";
 import type { BentoDoc } from "@/lib/bento/doc";
 import { Badge, Toast } from "../ui/display";
 import { Button } from "../ui/Button";
@@ -105,11 +106,10 @@ function BoardCard({
                   canEdit && "cursor-pointer",
                   on && "outline-2 outline-offset-0 outline-border-focus",
                 )}
-                style={{
-                  ...r,
-                  backgroundImage: img ? `url("${img.url}")` : undefined,
-                }}
-              ></button>
+                style={r}
+              >
+                {img && <TileImage img={img} rect={r} crop={t.crop} />}
+              </button>
             );
           })}
         </div>
@@ -215,11 +215,20 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
       save(next);
       return next;
     });
+  // 20g: a tile's crop.
+  const cropTile = (id: string, crop: Crop | null) =>
+    setDoc((d) => {
+      const next = { ...d, tiles: setCrop(d.tiles, id, crop) };
+      save(next);
+      return next;
+    });
   const replaceTile = (oldId: string, newId: string) => {
     setDoc((d) => {
       const tiles = d.tiles.some((t) => t.imageId === newId)
-        ? d.tiles.map((t) => (t.imageId === oldId ? { ...t, imageId: newId } : t.imageId === newId ? { ...t, imageId: oldId } : t))
-        : d.tiles.map((t) => (t.imageId === oldId ? { ...t, imageId: newId } : t));
+        ? d.tiles.map((t) =>
+            t.imageId === oldId ? { ...t, imageId: newId, crop: undefined } : t.imageId === newId ? { ...t, imageId: oldId, crop: undefined } : t,
+          )
+        : d.tiles.map((t) => (t.imageId === oldId ? { ...t, imageId: newId, crop: undefined } : t));
       const next = { ...d, tiles };
       save(next);
       return next;
@@ -385,6 +394,7 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
                 }
                 onStarter={() => {}}
                 onLock={lock}
+                onCrop={cropTile}
                 onRemove={remove}
                 onReplace={setReplacing}
                 onOpen={() => {}}

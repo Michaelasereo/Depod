@@ -6,6 +6,8 @@
  * - Locked tiles keep their exact cells through shuffles and new images.
  * - Every image gets a tile; tiles never overlap; the grid has no holes.
  * - The starter layout picks the first shape; after that it re-arranges as images are added.
+ * - Each tile's shape follows its image: tall screenshots get tall tiles, wide images wide ones (20h),
+ *   so little is cut before anyone crops. Tiles can also carry a crop (20g).
  * - Same input and seed → same layout, so a saved bento reloads exactly.
  * Pure TypeScript with no browser APIs, so it runs in tests, on the server and in the canvas.
  */
@@ -27,7 +29,17 @@ export type Tile = {
   w: number;
   h: number;
   locked: boolean;
+  /** 20g: which part of the image shows. Without it the image fills the tile, centred. */
+  crop?: Crop;
 };
+
+/**
+ * x and y place the image inside the tile, from 0 (left/top edge showing) to 1 (right/bottom edge showing),
+ * like CSS object-position. zoom is 1 (just fills the tile) to 3.
+ */
+export type Crop = { x: number; y: number; zoom: number };
+export const MIN_ZOOM = 1;
+export const MAX_ZOOM = 3;
 
 export type LayoutOptions = {
   starter: StarterLayout;
@@ -58,6 +70,15 @@ const SMALL: Size = { w: 1, h: 1 };
 const WIDE: Size = { w: 2, h: 1 };
 const TALL: Size = { w: 1, h: 2 };
 const BIG: Size = { w: 2, h: 2 };
+
+/* Cell proportions from the Figma bento: 170 × 196 cells with 8 px gaps. */
+const CELL = 170 / 196;
+const GAP = 8 / 196;
+/** Width / height of a tile of this many cells. */
+export const shapeRatio = (s: Size) => (s.w * CELL + (s.w - 1) * GAP) / (s.h + (s.h - 1) * GAP);
+/** How far an image is from a tile shape (0 = same proportions). */
+const misfit = (ratio: number, s: Size) => Math.abs(Math.log(ratio / shapeRatio(s)));
+const closest = (ratio: number, shapes: Size[]) => shapes.reduce((best, s) => (misfit(ratio, s) < misfit(ratio, best) ? s : best));
 
 class Grid {
   private cells: Array<Array<string | null>> = [];
@@ -91,16 +112,23 @@ class Grid {
   }
 }
 
-/** The shape an image prefers in the mosaic: landscape → wide, portrait → tall. */
-function mosaicSize(img: BentoImage, r: () => number, bigLeft: number): Size {
-  const roll = r();
-  if (bigLeft > 0 && roll < 0.17) return BIG;
-  if (roll < 0.5) {
-    if (img.ratio >= 1.3) return WIDE;
-    if (img.ratio <= 0.77) return TALL;
-    return r() < 0.5 ? WIDE : TALL;
-  }
-  return SMALL;
+/**
+ * The tile shape for an image: the one closest to its proportions, so tall screenshots get
+ * tall tiles and wide images wide ones. Square-ish images sometimes get a big tile for variety.
+ */
+function fitSize(img: BentoImage, r: () => number, bigLeft: number, cols: number): Size {
+  const shapes = [{ w: 1, h: 3 }, TALL, SMALL, WIDE, ...(cols >= 3 ? [{ w: 3, h: 1 }] : [])];
+  const s = closest(img.ratio, shapes);
+  if (s === SMALL && bigLeft > 0 && r() < 0.25) return BIG;
+  return s;
+}
+
+/** The hero's shape: at least 2 × 2, as close to the image as that allows. */
+function heroSize(img: BentoImage, cols: number): Size {
+  return closest(
+    img.ratio,
+    [{ w: 2, h: 4 }, { w: 2, h: 3 }, BIG, { w: 3, h: 2 }, { w: 4, h: 2 }].filter((s) => s.w <= cols),
+  );
 }
 
 /** Shuffles a copy of the list with the seeded random numbers. */
@@ -144,12 +172,12 @@ export function arrange(images: BentoImage[], opts: LayoutOptions): Tile[] {
     let s: Size = SMALL;
     if (opts.starter === "even-grid") s = SMALL;
     else if (i === 0 && total > 1 && !tiles.some((t) => t.w * t.h >= 4)) {
-      // The hero: the first free image, as large as the starter asks.
-      s = opts.starter === "hero-top" ? { w: cols, h: total > cols ? 2 : 1 } : BIG;
-      if (opts.starter === "hero-top" && total <= 2) s = { w: cols, h: 1 };
+      // The hero: the first free image, as large as the starter asks. A full-width hero only suits wide images.
+      if (opts.starter === "hero-top" && img.ratio >= 1.2) s = { w: cols, h: total > cols && img.ratio < 2.2 ? 2 : 1 };
+      else s = heroSize(img, cols);
       bigLeft--;
-    } else if (opts.starter === "mosaic" || opts.starter === "hero-left" || opts.starter === "hero-top") {
-      s = mosaicSize(img, r, bigLeft);
+    } else {
+      s = fitSize(img, r, bigLeft, cols);
       if (s === BIG) bigLeft--;
     }
     sizes.set(img.id, { w: Math.min(s.w, cols), h: s.h });
@@ -166,27 +194,38 @@ export function arrange(images: BentoImage[], opts: LayoutOptions): Tile[] {
     }
   }
 
-  // 4. Pack: first fit from the top; shrink when a shape no longer fits well.
+  // 4. Pack from the top. Each image tries its own shape and the next-closest ones, and takes whichever
+  //    sits highest (then fits best), so the bento stays dense without forcing a bad shape.
+  const all = [{ w: 1, h: 3 }, TALL, SMALL, WIDE, BIG, ...(cols >= 3 ? [{ w: 3, h: 1 }] : [])].filter((s) => s.w <= cols);
   for (const img of free) {
-    let s = sizes.get(img.id)!;
-    let at = grid.firstFit(s);
-    // Don't let a big shape jump far below the current bottom and leave a gap behind it.
-    if (at && s.w * s.h > 1 && at.y > Math.max(0, grid.rows - 1)) {
-      const small = grid.firstFit(SMALL);
-      if (small && small.y < at.y) {
-        s = SMALL;
-        at = small;
-      }
+    const want = sizes.get(img.id)!;
+    const tries = [
+      want,
+      ...all
+        .filter((s) => s.w !== want.w || s.h !== want.h)
+        .filter((s) => misfit(img.ratio, s) <= misfit(img.ratio, want) + 0.45 && s.w * s.h <= Math.max(2, want.w * want.h)),
+    ];
+    let best: { s: Size; at: { x: number; y: number }; fit: number } | null = null;
+    for (const s of tries) {
+      const at = grid.firstFit(s);
+      if (!at) continue;
+      const fit = misfit(img.ratio, s) + (s === want ? 0 : 0.05);
+      if (!best || at.y < best.at.y || (at.y === best.at.y && fit < best.fit)) best = { s, at, fit };
     }
-    if (!at) {
-      s = SMALL;
-      at = grid.firstFit(SMALL)!;
-    }
+    const { s, at } = best ?? { s: SMALL, at: grid.firstFit(SMALL)! };
     grid.put(img.id, at.x, at.y, s);
     tiles.push({ imageId: img.id, x: at.x, y: at.y, ...s, locked: false });
   }
 
-  fillHoles(grid, tiles);
+  fillHoles(grid, tiles, byId);
+
+  // A tile keeps its crop while its shape stays the same; a new shape starts centred again.
+  const before = new Map((opts.previous ?? []).map((t) => [t.imageId, t]));
+  for (const t of tiles) {
+    const p = before.get(t.imageId);
+    if (p?.crop && p.w === t.w && p.h === t.h) t.crop = p.crop;
+    else delete t.crop;
+  }
   return tiles.sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
@@ -195,8 +234,9 @@ export function arrange(images: BentoImage[], opts: LayoutOptions): Tile[] {
  * widen the tile to the left of a hole, or lengthen the tile above it, when its whole edge is free.
  * The last row can end short only when nothing can grow into it.
  */
-function fillHoles(grid: Grid, tiles: Tile[]) {
+function fillHoles(grid: Grid, tiles: Tile[], images: Map<string, BentoImage>) {
   const byId = new Map(tiles.map((t) => [t.imageId, t]));
+  const ratioOf = (t: Tile) => images.get(t.imageId)?.ratio ?? 1;
   let changed = true;
   while (changed) {
     changed = false;
@@ -204,36 +244,32 @@ function fillHoles(grid: Grid, tiles: Tile[]) {
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < grid.cols; x++) {
         if (grid.at(x, y)) continue;
-        // Try the tile on the left: it grows by one column if its full height is free in this column.
+        // Each neighbour that could grow into the hole, and how well its image would fit the new shape.
+        const options: Array<{ t: Tile; apply: () => void; fit: number }> = [];
         const left = x > 0 ? byId.get(grid.at(x - 1, y) ?? "") : undefined;
-        if (left && !left.locked && left.x + left.w === x && left.y === y) {
-          const col = { w: 1, h: left.h };
-          if (grid.fits(x, left.y, col)) {
-            grid.put(left.imageId, x, left.y, col);
-            left.w += 1;
-            changed = true;
-            continue;
-          }
-        }
-        // Then the tile above: it grows by one row if its full width is free in this row.
+        if (left && !left.locked && left.x + left.w === x && left.y === y && grid.fits(x, left.y, { w: 1, h: left.h }))
+          options.push({
+            t: left,
+            fit: misfit(ratioOf(left), { w: left.w + 1, h: left.h }),
+            apply: () => (grid.put(left.imageId, x, left.y, { w: 1, h: left.h }), (left.w += 1)),
+          });
         const up = y > 0 ? byId.get(grid.at(x, y - 1) ?? "") : undefined;
-        if (up && !up.locked && up.y + up.h === y && up.x === x) {
-          const row = { w: up.w, h: 1 };
-          if (grid.fits(up.x, y, row)) {
-            grid.put(up.imageId, up.x, y, row);
-            up.h += 1;
-            changed = true;
-            continue;
-          }
-        }
-        // Then the tile on the right (the hole is at the start of a row).
+        if (up && !up.locked && up.y + up.h === y && up.x === x && grid.fits(up.x, y, { w: up.w, h: 1 }))
+          options.push({
+            t: up,
+            fit: misfit(ratioOf(up), { w: up.w, h: up.h + 1 }),
+            apply: () => (grid.put(up.imageId, up.x, y, { w: up.w, h: 1 }), (up.h += 1)),
+          });
         const right = byId.get(grid.at(x + 1, y) ?? "");
-        if (right && !right.locked && right.x === x + 1 && right.y === y && grid.fits(x, y, { w: 1, h: right.h })) {
-          grid.put(right.imageId, x, y, { w: 1, h: right.h });
-          right.x -= 1;
-          right.w += 1;
-          changed = true;
-        }
+        if (right && !right.locked && right.x === x + 1 && right.y === y && grid.fits(x, y, { w: 1, h: right.h }))
+          options.push({
+            t: right,
+            fit: misfit(ratioOf(right), { w: right.w + 1, h: right.h }),
+            apply: () => (grid.put(right.imageId, x, y, { w: 1, h: right.h }), (right.x -= 1), (right.w += 1)),
+          });
+        if (!options.length) continue;
+        options.sort((a, b) => a.fit - b.fit)[0].apply();
+        changed = true;
       }
     }
   }
@@ -260,4 +296,36 @@ export function bentoHeight(tiles: Tile[], opts: { gap: number; rowHeight: numbe
 /** Locks or unlocks one tile in place. */
 export function setLocked(tiles: Tile[], imageId: string, locked: boolean): Tile[] {
   return tiles.map((t) => (t.imageId === imageId ? { ...t, locked } : t));
+}
+
+/** 20g: sets or clears (null) one tile's crop. */
+export function setCrop(tiles: Tile[], imageId: string, crop: Crop | null): Tile[] {
+  return tiles.map((t) => {
+    if (t.imageId !== imageId) return t;
+    const { crop: _old, ...rest } = t;
+    return crop ? { ...rest, crop } : rest;
+  });
+}
+
+/**
+ * Where to draw an image of naturalWidth × naturalHeight in a tile of width × height for a crop:
+ * the image covers the tile at zoom 1 and is placed by x and y (0–1).
+ */
+export function cropBox(tile: { width: number; height: number }, image: { width: number; height: number }, crop?: Crop) {
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, crop?.zoom ?? 1));
+  const scale = Math.max(tile.width / image.width, tile.height / image.height) * zoom;
+  const width = image.width * scale;
+  const height = image.height * scale;
+  const x = Math.min(1, Math.max(0, crop?.x ?? 0.5));
+  const y = Math.min(1, Math.max(0, crop?.y ?? 0.5));
+  return { left: (tile.width - width) * x + 0, top: (tile.height - height) * y + 0, width, height };
+}
+
+/** Keeps a stored crop within range, or drops it (server-side check before saving). */
+export function cleanCrop(c: unknown): Crop | undefined {
+  if (!c || typeof c !== "object") return undefined;
+  const { x, y, zoom } = c as Record<string, unknown>;
+  const n = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+  const crop = { x: n(x, 0, 1, 0.5), y: n(y, 0, 1, 0.5), zoom: n(zoom, MIN_ZOOM, MAX_ZOOM, 1) };
+  return crop.x === 0.5 && crop.y === 0.5 && crop.zoom === 1 ? undefined : crop;
 }
