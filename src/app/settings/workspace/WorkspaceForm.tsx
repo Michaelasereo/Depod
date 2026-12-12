@@ -88,7 +88,9 @@ export function WorkspaceForm({
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
         {saved && <span className="text-caption-12 text-text-tertiary">{saved}</span>}
-        {personal && <span className="text-caption-12 text-text-tertiary">Your personal workspace is just for you. Create a team workspace to work with others.</span>}
+        {personal && (
+          <span className="text-caption-12 text-text-tertiary">Your personal workspace is just for you. Create a team workspace to work with others.</span>
+        )}
       </label>
       {error && <p className="text-caption-12 text-text-danger">{error}</p>}
 

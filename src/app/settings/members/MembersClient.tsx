@@ -40,7 +40,9 @@ export function MembersClient({
 }) {
   const router = useRouter();
   const [menu, setMenu] = useState<{ userId: string; x: number; y: number } | null>(null);
-  const [dialog, setDialog] = useState<null | { kind: "invite"; role?: "editor" | "viewer"; emails?: string[] } | { kind: "seats"; emails: string[] } | { kind: "remove"; m: MemberRow }>(null);
+  const [dialog, setDialog] = useState<
+    null | { kind: "invite"; role?: "editor" | "viewer"; emails?: string[] } | { kind: "seats"; emails: string[] } | { kind: "remove"; m: MemberRow }
+  >(null);
   const [toast, setToast] = useState<string | null>(skipped.length ? `Couldn't invite ${skipped.join(", ")}. Check the addresses and try again.` : null);
   const [pending, start] = useTransition();
 
@@ -214,7 +216,8 @@ export function MembersClient({
             if (!r.ok) return r.error === "seat_limit" ? setDialog({ kind: "seats", emails }) : setToast("We couldn't send the invites. Try again.");
             setDialog(null);
             setToast(
-              `${r.invited} invite${r.invited === 1 ? "" : "s"} sent.` + (r.skipped.length ? ` Skipped ${r.skipped.join(", ")}: already in the workspace or not an email.` : ""),
+              `${r.invited} invite${r.invited === 1 ? "" : "s"} sent.` +
+                (r.skipped.length ? ` Skipped ${r.skipped.join(", ")}: already in the workspace or not an email.` : ""),
             );
             router.refresh();
           }}
@@ -330,9 +333,20 @@ export function InviteDialog({
               className="flex min-h-12 flex-wrap items-center gap-1.5 rounded-[10px] border-2 border-border-focus bg-bg-surface px-2 py-1.5"
             >
               {emails.map((e) => (
-                <span key={e} className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-label-13", EMAIL.test(e) ? "bg-bg-subtle text-text-primary" : "bg-status-danger-bg text-text-danger")}>
+                <span
+                  key={e}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-label-13",
+                    EMAIL.test(e) ? "bg-bg-subtle text-text-primary" : "bg-status-danger-bg text-text-danger",
+                  )}
+                >
                   {e}
-                  <button type="button" aria-label={`Remove ${e}`} onClick={() => setEmails((l) => l.filter((x) => x !== e))} className="text-text-tertiary hover:text-text-primary">
+                  <button
+                    type="button"
+                    aria-label={`Remove ${e}`}
+                    onClick={() => setEmails((l) => l.filter((x) => x !== e))}
+                    className="text-text-tertiary hover:text-text-primary"
+                  >
                     ×
                   </button>
                 </span>

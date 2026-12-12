@@ -35,7 +35,7 @@ async function Load({ params }: { params: PageProps<"/m/[id]">["params"] }) {
   if (!v) redirect(`/auth/continue?next=/m/${id}`);
   const { supabase, user } = v;
 
-  const { data: mb } = await supabase.from("moodboards").select("id, name, workspace_id, project_id, starter_layout").eq("id", id).maybeSingle();
+  const { data: mb } = await supabase.from("moodboards").select("id, name, workspace_id, project_id, starter_layout, read_only").eq("id", id).maybeSingle();
   if (!mb) return <NoAccess email={user.email ?? ""} />;
 
   const [{ data: project }, { data: images }, { data: bento }, { data: me }, { data: members }, { data: ws }] = await Promise.all([
@@ -44,7 +44,7 @@ async function Load({ params }: { params: PageProps<"/m/[id]">["params"] }) {
     supabase.from("bentos").select("id, layout").eq("moodboard_id", id).maybeSingle(),
     supabase.from("members").select("role").eq("workspace_id", mb.workspace_id).eq("user_id", user.id).maybeSingle(),
     supabase.from("members").select("user_id").eq("workspace_id", mb.workspace_id).limit(3),
-    supabase.from("workspaces").select("plan, kind").eq("id", mb.workspace_id).maybeSingle(),
+    supabase.from("workspaces").select("plan, kind, billing_status").eq("id", mb.workspace_id).maybeSingle(),
   ]);
   const plan: Plan = ws?.plan && ws.plan in LIMITS ? (ws.plan as Plan) : "free";
 
@@ -67,6 +67,7 @@ async function Load({ params }: { params: PageProps<"/m/[id]">["params"] }) {
     addedAt: i.created_at,
   }));
 
+  const readOnly = mb.read_only || ws?.billing_status === "read_only";
   const userName = nameOf(user.id);
   return (
     <Editor
@@ -79,14 +80,15 @@ async function Load({ params }: { params: PageProps<"/m/[id]">["params"] }) {
         starter: mb.starter_layout as StarterLayout,
         images: canvasImages,
         doc: parseDoc(bento?.layout),
-        canEdit: me?.role === "owner" || me?.role === "editor",
+        canEdit: (me?.role === "owner" || me?.role === "editor") && !readOnly,
+        readOnly,
         share: await shareState(supabase, "moodboard", mb.id),
         plan,
         imageLimit: LIMITS[plan].images,
         markLocked: LIMITS[plan].mark,
         bentoId: bento?.id,
         me: { id: user.id, name: userName },
-        collab: ws?.kind === "team",
+        collab: ws?.kind === "team" && (plan === "team" || plan === "enterprise"),
         people: (members ?? []).map((m) => ({ initials: initialsOf(nameOf(m.user_id)), name: nameOf(m.user_id) })),
       }}
     />

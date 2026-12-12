@@ -143,3 +143,37 @@ export function dailySummaryEmail(to: string, s: { workspace: string; items: Sum
     text: `${subject}\n\n${s.items.map((i) => `- ${i.text}`).join("\n")}\n\nOpen Depod: ${s.url}\nTurn these off in Preferences.`,
   };
 }
+
+const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+const row = (k: string, v: string) =>
+  `<tr><td style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:13px;color:#8a8a8a">${k}</td><td align="right" style="padding:10px 0;border-bottom:1px solid #eeeeee;font-size:13px;color:#0a0a0a">${esc(v)}</td></tr>`;
+
+/** 60d Payment receipt. */
+export function paymentReceiptEmail(
+  to: string,
+  r: { workspace: string; plan: string; members?: string; amountCents: number; paidAt: Date; card?: string; invoiceUrl: string },
+): Mail {
+  const month = r.paidAt.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+  const rows = [row("Plan", r.plan), r.members ? row("Members", r.members) : "", row("Paid", `${usd(r.amountCents)} on ${day(r.paidAt)}`), r.card ? row("Card", r.card) : ""].join("");
+  return {
+    to,
+    subject: `Your Depod receipt for ${month}`,
+    html: shell("Payment received", p(`Thanks. Here's your receipt for ${esc(r.workspace)}.`) + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px">${rows}</table>` + button(r.invoiceUrl, "Download invoice")),
+    text: `Payment received for ${r.workspace}.\nPlan: ${r.plan}\n${r.members ? `Members: ${r.members}\n` : ""}Paid: ${usd(r.amountCents)} on ${day(r.paidAt)}\n${r.card ? `Card: ${r.card}\n` : ""}Invoice: ${r.invoiceUrl}`,
+  };
+}
+
+/** 60e Payment failed. */
+export function paymentFailedEmail(to: string, f: { workspace: string; card?: string; graceUntil: Date; url: string }): Mail {
+  const by = f.graceUntil.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const body = `We couldn't charge ${f.card ? `the ${f.card}` : "your card"} for ${f.workspace}. Update your card by ${by} to keep editing. After that the workspace becomes read-only until payment works. Nothing is deleted.`;
+  return { to, subject: "Your Depod payment didn't go through", html: shell("Your payment didn't go through", p(esc(body)) + button(f.url, "Update card")), text: `${body}\nUpdate card: ${f.url}` };
+}
+
+/** 60f Trial ending. */
+export function trialEndingEmail(to: string, t: { workspace: string; days: number; url: string }): Mail {
+  const title = `Your Team trial ends in ${t.days} day${t.days === 1 ? "" : "s"}`;
+  const body = `Choose a plan to keep roles, comments, reactions and the locked direction for ${t.workspace}. If you don't, the workspace moves to Free and anything above Free limits becomes read-only.`;
+  return { to, subject: title, html: shell(title, p(esc(body)) + button(t.url, "Choose a plan")), text: `${title}.\n${body}\nChoose a plan: ${t.url}` };
+}

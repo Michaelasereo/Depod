@@ -411,8 +411,11 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
       </div>
 
       {/* Floating chrome */}
-      <div className="absolute left-4 top-4" data-menu>
+      <div className="absolute left-4 top-4 flex items-center gap-2" data-menu>
         <CanvasNavLeft parent={shared ? `Shared by ${shared.by}` : data.projectName} current={data.name} onMenu={() => setMenuOpen((o) => !o)} />
+        {data.readOnly && (
+          <Badge icon="lock">Read-only</Badge>
+        )}
         {menuOpen && (
           <div className="absolute left-0 top-[60px] z-30">
             <Menu>

@@ -67,9 +67,7 @@ async function Content() {
     .is("revoked_at", null)
     .order("last_seen_at", { ascending: false });
 
-  const alwaysOn = (
-    <Badge icon="lock">Always on</Badge>
-  );
+  const alwaysOn = <Badge icon="lock">Always on</Badge>;
 
   return (
     <>

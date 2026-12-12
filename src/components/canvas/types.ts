@@ -23,6 +23,8 @@ export type MoodboardData = {
   starter: StarterLayout;
   images: CanvasImage[];
   doc: BentoDoc;
+  /** Above the plan's limit or unpaid: everything shows, nothing changes. */
+  readOnly?: boolean;
   canEdit: boolean;
   people: Array<{ initials: string; name: string }>;
   /** Plan rules: image cap per moodboard (null = unlimited) and the export mark (Free can't turn it off). */

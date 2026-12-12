@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
-import { currentWorkspace } from "@/lib/data/workspace";
+import { currentWorkspace, noticeFor } from "@/lib/data/workspace";
+import { PlanNotice } from "@/components/app/PlanNotice";
 import { parseDoc } from "@/lib/bento/doc";
 import { AppHeader } from "@/components/app/AppHeader";
 import { ProjectsClient, type ProjectRow } from "./ProjectsClient";
@@ -32,6 +33,7 @@ async function Content() {
     supabase.from("moodboards").select("id, project_id, updated_at").eq("workspace_id", ws.id).not("project_id", "is", null),
     supabase.from("members").select("role").eq("workspace_id", ws.id).eq("user_id", user.id).maybeSingle(),
   ]);
+  const notice = noticeFor(ws, ws.kind === "personal" ? "Your workspace" : ws.name);
   const pids = (projects ?? []).map((p) => p.id);
   const bids = (boards ?? []).map((b) => b.id);
   const [{ data: bentos }, { data: images }] = await Promise.all([
@@ -74,6 +76,7 @@ async function Content() {
   return (
     <>
       <AppHeader supabase={supabase} user={user} current="projects" workspaceId={ws.id} />
+      {notice && notice.kind !== "trial_ended" && <PlanNotice notice={notice} workspaceId={ws.id} isOwner={ws.role === "owner"} />}
       <ProjectsClient projects={rows} isOwner={role?.role === "owner"} canEdit={role?.role === "owner" || role?.role === "editor"} />
     </>
   );

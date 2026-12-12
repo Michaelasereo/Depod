@@ -29,7 +29,12 @@ async function Content({ searchParams }: { searchParams: PageProps<"/settings/me
   const [{ data: rows }, { data: invites }, { data: seats }] = await Promise.all([
     v.supabase.from("members").select("user_id, role, invited_at").eq("workspace_id", ws.id).order("invited_at"),
     ws.role === "owner"
-      ? v.supabase.from("invites").select("id, email, role, expires_at").eq("workspace_id", ws.id).is("accepted_at", null).gt("expires_at", new Date().toISOString())
+      ? v.supabase
+          .from("invites")
+          .select("id, email, role, expires_at")
+          .eq("workspace_id", ws.id)
+          .is("accepted_at", null)
+          .gt("expires_at", new Date().toISOString())
       : Promise.resolve({ data: [] }),
     v.supabase.rpc("seats_used", { ws: ws.id }),
   ]);
@@ -41,7 +46,13 @@ async function Content({ searchParams }: { searchParams: PageProps<"/settings/me
     (rows ?? []).map(async (r) => {
       const { data } = await admin.auth.admin.getUserById(r.user_id);
       const email = data.user?.email ?? "";
-      return { userId: r.user_id, role: r.role, email, name: displayName(profiles?.find((p) => p.user_id === r.user_id)?.name, email), you: r.user_id === v.user.id };
+      return {
+        userId: r.user_id,
+        role: r.role,
+        email,
+        name: displayName(profiles?.find((p) => p.user_id === r.user_id)?.name, email),
+        you: r.user_id === v.user.id,
+      };
     }),
   );
   const order = { owner: 0, editor: 1, viewer: 2 } as const;
