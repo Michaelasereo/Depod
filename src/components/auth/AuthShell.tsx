@@ -5,9 +5,11 @@ import { Wordmark } from "../brand/Logo";
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-bg-canvas px-4 py-24">
-      <Link href="/" aria-label="Depod home" className="absolute left-10 top-8 text-text-primary">
-        <Wordmark />
-      </Link>
+      <header className="absolute left-10 top-8">
+        <Link href="/" aria-label="Depod home" className="text-text-primary">
+          <Wordmark />
+        </Link>
+      </header>
       {children}
     </div>
   );

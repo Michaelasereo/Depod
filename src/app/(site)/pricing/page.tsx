@@ -37,7 +37,9 @@ export default function Pricing() {
             <table className="w-full min-w-[720px] border-collapse text-body-15">
               <thead>
                 <tr>
-                  <th className="w-[40%]" />
+                  <th scope="col" className="w-[40%]">
+                    <span className="sr-only">Feature</span>
+                  </th>
                   {["Free", "Pro", "Team", "Enterprise"].map((p) => (
                     <th key={p} scope="col" className="pb-4 text-center text-label-13 text-text-primary">
                       {p}

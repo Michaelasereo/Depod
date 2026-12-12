@@ -39,7 +39,11 @@ async function Demo({ searchParams }: { searchParams: PageProps<"/components/tea
     );
   return (
     <div className="min-h-screen bg-bg-canvas">
-      <TopNav workspace="Studio Co." initials="MA" switcher={<WorkspaceSwitcher items={items} currentId={s === "personal" ? "p" : "t"} label={s === "personal" ? "Michael (personal)" : "Studio Co."} />} />
+      <TopNav
+        workspace="Studio Co."
+        initials="MA"
+        switcher={<WorkspaceSwitcher items={items} currentId={s === "personal" ? "p" : "t"} label={s === "personal" ? "Michael (personal)" : "Studio Co."} />}
+      />
       <div className="mx-auto flex max-w-[1440px] gap-10 px-8 py-8">
         <aside className="flex w-[224px] shrink-0 flex-col gap-4 border-r border-border-default pr-6">
           <h2 className="text-heading-20 text-text-primary">Settings</h2>
