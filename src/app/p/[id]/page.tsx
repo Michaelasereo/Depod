@@ -26,7 +26,7 @@ async function Load({ params }: { params: PageProps<"/p/[id]">["params"] }) {
   if (!v) redirect(`/auth/continue?next=/p/${id}`);
   const { supabase, user } = v;
 
-  const { data: project } = await supabase.from("projects").select("id, name, workspace_id, workspaces(kind)").eq("id", id).maybeSingle();
+  const { data: project } = await supabase.from("projects").select("id, name, workspace_id, workspaces(kind, plan)").eq("id", id).maybeSingle();
   if (!project) return <NoAccess email={user.email ?? ""} />;
 
   const [{ data: boards }, { data: bento }, { data: me }, { data: members }] = await Promise.all([
@@ -59,7 +59,8 @@ async function Load({ params }: { params: PageProps<"/p/[id]">["params"] }) {
   const { data: profiles } = uids.length ? await supabase.from("profiles").select("user_id, name").in("user_id", uids) : { data: [] };
   const nameOf = (uid: string) => profiles?.find((p) => p.user_id === uid)?.name || (uid === user.id ? user.email ?? "You" : "Someone");
 
-  const collab = (project.workspaces as unknown as { kind: string } | null)?.kind === "team";
+  const pw = project.workspaces as unknown as { kind: string; plan: string } | null;
+  const collab = pw?.kind === "team" && (pw.plan === "team" || pw.plan === "enterprise");
   const [{ data: reactions }, { data: versions }] = collab
     ? await Promise.all([
         ids.length ? supabase.from("reactions").select("moodboard_id, emoji, user_id").in("moodboard_id", ids) : Promise.resolve({ data: [] }),

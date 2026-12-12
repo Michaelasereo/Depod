@@ -7,7 +7,7 @@ import { STEP_COOKIE, readStep } from "@/lib/security/step-token";
  * Signed-in pages need both a Supabase session and the second step on this device.
  * Pages still check again on the server (verifiedUser); this is the fast, optimistic check.
  */
-const PROTECTED = ["/settings", "/home", "/projects", "/shared", "/m/", "/p/", "/new-team", "/invite/"];
+const PROTECTED = ["/settings", "/home", "/projects", "/shared", "/m/", "/p/", "/new-team", "/invite/", "/billing/"];
 const SECOND_STEP = ["/verify"];
 
 export async function proxy(request: NextRequest) {

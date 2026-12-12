@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
-import { currentWorkspace, displayName } from "@/lib/data/workspace";
+import { currentWorkspace, displayName, noticeFor, workspaceLabel } from "@/lib/data/workspace";
+import { PlanNotice } from "@/components/app/PlanNotice";
 import { LIMITS } from "@/lib/data/plans";
 import { parseDoc } from "@/lib/bento/doc";
 import { AppHeader } from "@/components/app/AppHeader";
@@ -66,9 +67,11 @@ async function Content() {
     thumbs: (thumbs.get(b.id) ?? []).map((p) => urlOf.get(p) ?? "").filter(Boolean),
   }));
 
+  const notice = noticeFor(ws, workspaceLabel(ws, name));
   return (
     <>
       <AppHeader supabase={supabase} user={user} current="home" workspaceId={ws.id} />
+      {notice && <PlanNotice notice={notice} workspaceId={ws.id} isOwner={ws.role === "owner"} />}
       <HomeClient
         firstName={name.split(" ")[0]}
         workspaceId={ws.id}
@@ -76,7 +79,7 @@ async function Content() {
         projects={projects ?? []}
         limits={LIMITS[ws.plan]}
         plan={ws.plan}
-        canEdit={ws.role !== "viewer"}
+        canEdit={ws.role !== "viewer" && ws.billing_status !== "read_only"}
       />
     </>
   );

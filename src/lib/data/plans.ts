@@ -14,3 +14,16 @@ export const UPGRADE_TO: Record<Plan, { plan: string; images: number | null } | 
   team: { plan: "Enterprise", images: null },
   enterprise: null,
 };
+
+/** Prices in US cents (PRD Pricing). Team is per paid seat (owners and editors). */
+export const PRICES = {
+  pro: { month: 800, year: 7200 },
+  team: { month: 1200, year: 10800 },
+} as const;
+export type Interval = "month" | "year";
+export type PaidPlan = keyof typeof PRICES;
+
+export const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+
+/** Team collaboration (roles, comments, reactions, direction) needs Team or Enterprise. */
+export const hasTeamFeatures = (p: Plan) => p === "team" || p === "enterprise";

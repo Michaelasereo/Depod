@@ -100,7 +100,12 @@ export function AuthenticatorRow({ on, detail }: { on: boolean; detail?: string 
       {on ? (
         <div className="flex items-center gap-2">
           <Badge type="success">On</Badge>
-          <Button variant="secondary" size="small" disabled={pending} onClick={() => start(async () => setCodes({ list: (await renewRecoveryCodes()).codes, step: false }))}>
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={pending}
+            onClick={() => start(async () => setCodes({ list: (await renewRecoveryCodes()).codes, step: false }))}
+          >
             Recovery codes
           </Button>
           <Button variant="ghost" size="small" onClick={() => setRemoving(true)}>
@@ -115,7 +120,15 @@ export function AuthenticatorRow({ on, detail }: { on: boolean; detail?: string 
 
       {setup && !stepTwo && (
         <Overlay onClose={close}>
-          <Modal title="Set up an authenticator app" body="Step 1 of 3. Scan this QR code with your authenticator app." secondaryLabel="Cancel" onSecondary={close} primaryLabel="Next" onPrimary={() => setStepTwo(true)} onClose={close}>
+          <Modal
+            title="Set up an authenticator app"
+            body="Step 1 of 3. Scan this QR code with your authenticator app."
+            secondaryLabel="Cancel"
+            onSecondary={close}
+            primaryLabel="Next"
+            onPrimary={() => setStepTwo(true)}
+            onClose={close}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={setup.qr} alt="QR code for your authenticator app" className="size-40 rounded-xl border border-border-default bg-white p-2" />
             <div className="flex items-center justify-between gap-3 rounded-xl bg-bg-subtle px-3 py-2">
@@ -145,7 +158,15 @@ export function AuthenticatorRow({ on, detail }: { on: boolean; detail?: string 
               });
             }}
           >
-            <Modal title="Set up an authenticator app" body="Step 2 of 3. Enter the 6-digit code from your app." secondaryLabel="Back" onSecondary={() => setStepTwo(false)} primaryLabel={pending ? "Turning on…" : "Turn on"} primaryType="submit" onClose={close}>
+            <Modal
+              title="Set up an authenticator app"
+              body="Step 2 of 3. Enter the 6-digit code from your app."
+              secondaryLabel="Back"
+              onSecondary={() => setStepTwo(false)}
+              primaryLabel={pending ? "Turning on…" : "Turn on"}
+              primaryType="submit"
+              onClose={close}
+            >
               <CodeInput error={!!error} />
               <Err>{error}</Err>
             </Modal>

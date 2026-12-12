@@ -73,7 +73,8 @@ export async function removeAuthenticator(input: { code?: string; recovery?: str
 
   if (input.recovery) {
     const res = await redeemRecoveryCode(user.id, input.recovery);
-    if (!res.ok) return { error: res.reason === "locked" ? "Too many wrong codes. Try again in 15 minutes." : "That recovery code isn't right, or it's been used." };
+    if (!res.ok)
+      return { error: res.reason === "locked" ? "Too many wrong codes. Try again in 15 minutes." : "That recovery code isn't right, or it's been used." };
   } else {
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: input.code ?? "" });
     if (error) {
