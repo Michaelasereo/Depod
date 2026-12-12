@@ -3,7 +3,7 @@ import { arrange, bentoHeight, setLocked, tileRect, type BentoImage, type Starte
 
 const imgs = (n: number, seed = 7): BentoImage[] => {
   let s = seed;
-  const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
   return Array.from({ length: n }, (_, i) => ({ id: `img${i}`, ratio: [0.66, 0.8, 1, 1.33, 1.78][Math.floor(r() * 5)] }));
 };
 

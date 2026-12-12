@@ -7,7 +7,7 @@ import { STEP_COOKIE, readStep } from "@/lib/security/step-token";
  * Signed-in pages need both a Supabase session and the second step on this device.
  * Pages still check again on the server (verifiedUser); this is the fast, optimistic check.
  */
-const PROTECTED = ["/settings", "/home", "/projects", "/shared", "/m/", "/p/", "/new-team", "/invite/", "/billing/"];
+const PROTECTED = ["/settings", "/home", "/projects", "/shared", "/m/", "/p/", "/new-team", "/invite/", "/billing/", "/try/save"];
 const SECOND_STEP = ["/verify"];
 
 export async function proxy(request: NextRequest) {
@@ -36,9 +36,8 @@ export async function proxy(request: NextRequest) {
     return r;
   };
 
-  // Until the marketing site lands (Phase 7), the root goes straight into the app.
+  // The root is the marketing site (M1). Supabase falls back to it when a redirect URL isn't allowed: finish or report the sign-in.
   if (path === "/") {
-    // Supabase falls back to the site root when a redirect URL isn't allowed: finish or report the sign-in.
     const q = request.nextUrl.searchParams;
     if (q.get("code")) {
       const url = request.nextUrl.clone();
@@ -51,7 +50,7 @@ export async function proxy(request: NextRequest) {
       url.search = "";
       return NextResponse.redirect(url);
     }
-    return redirect(user ? "/home" : "/sign-in");
+    return response;
   }
 
   const needsAuth = PROTECTED.some((p) => path.startsWith(p));

@@ -44,7 +44,10 @@ export function WorkspaceSwitcher({ items, currentId, label }: { items: Switcher
         {label}
       </Button>
       {open && (
-        <div role="menu" className="absolute right-0 top-[44px] z-40 flex w-[272px] flex-col gap-0.5 rounded-[14px] border border-border-default bg-bg-surface-raised p-1.5 shadow-float">
+        <div
+          role="menu"
+          className="absolute right-0 top-[44px] z-40 flex w-[272px] flex-col gap-0.5 rounded-[14px] border border-border-default bg-bg-surface-raised p-1.5 shadow-float"
+        >
           <p className="px-2.5 pb-1 pt-1.5 text-caption-12 text-text-tertiary">Workspaces</p>
           {items.map((w) => {
             const on = w.id === currentId;
@@ -70,11 +73,21 @@ export function WorkspaceSwitcher({ items, currentId, label }: { items: Switcher
             );
           })}
           <span className="my-1 h-px bg-border-default" />
-          <button type="button" role="menuitem" onClick={() => router.push("/new-team")} className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-label-13 text-text-primary hover:bg-bg-hover">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => router.push("/new-team")}
+            className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-label-13 text-text-primary hover:bg-bg-hover"
+          >
             <Icon name="plus" />
             Create team workspace
           </button>
-          <button type="button" role="menuitem" onClick={() => router.push("/settings/workspace")} className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-label-13 text-text-primary hover:bg-bg-hover">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => router.push("/settings/workspace")}
+            className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-label-13 text-text-primary hover:bg-bg-hover"
+          >
             <Icon name="sliders" />
             Workspace settings
           </button>

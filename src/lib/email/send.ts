@@ -82,11 +82,7 @@ export function signInAlertEmail(to: string, s: SignIn): Mail {
 }
 
 /** 60i Security change email. `change` is e.g. { title: "Authenticator app removed", subject: "The authenticator app was removed from your Depod account", sentence: "The authenticator app was removed from your account", after: "Sign-in now uses email codes." } */
-export function securityChangeEmail(
-  to: string,
-  change: { title: string; subject: string; sentence: string; after?: string },
-  s: Omit<SignIn, "ip">,
-): Mail {
+export function securityChangeEmail(to: string, change: { title: string; subject: string; sentence: string; after?: string }, s: Omit<SignIn, "ip">): Mail {
   const place = [s.city, s.country].filter(Boolean).join(", ");
   const day = s.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
   const time = s.at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
@@ -95,10 +91,7 @@ export function securityChangeEmail(
   return {
     to,
     subject: change.subject,
-    html: shell(
-      change.title,
-      p(line) + `<a href="${link}" style="font-size:15px;color:#0a0a0a">Wasn't you?</a>`,
-    ),
+    html: shell(change.title, p(line) + `<a href="${link}" style="font-size:15px;color:#0a0a0a">Wasn't you?</a>`),
     text: `${change.title}\n${line}\nWasn't you? ${link}`,
   };
 }
@@ -128,9 +121,14 @@ export function dailySummaryEmail(to: string, s: { workspace: string; items: Sum
   const comments = s.items.filter((i) => i.kind === "comment" || i.kind === "reply").length;
   const locks = s.items.filter((i) => i.kind === "lock");
   const rest = s.items.filter((i) => i.kind !== "lock");
-  const parts = [comments && `${comments} comment${comments === 1 ? "" : "s"}`, locks.length && `${locks.length} direction${locks.length === 1 ? "" : "s"}`].filter(Boolean);
+  const parts = [
+    comments && `${comments} comment${comments === 1 ? "" : "s"}`,
+    locks.length && `${locks.length} direction${locks.length === 1 ? "" : "s"}`,
+  ].filter(Boolean);
   const subject = `Yesterday in ${s.workspace}${parts.length ? `: ${parts.join(", ")}` : ""}`;
-  const lockBlocks = locks.map((l) => `<p style="margin:0 0 16px;padding:12px 14px;background:#f2f2f2;border-radius:10px;font-size:13px">🔒 ${esc(l.text)}</p>`).join("");
+  const lockBlocks = locks
+    .map((l) => `<p style="margin:0 0 16px;padding:12px 14px;background:#f2f2f2;border-radius:10px;font-size:13px">🔒 ${esc(l.text)}</p>`)
+    .join("");
   const lines = rest
     .slice(0, 12)
     .map((i) => `<p style="margin:0 0 10px;font-size:15px;line-height:1.45;color:#0a0a0a">${esc(i.text)}</p>`)
@@ -155,11 +153,21 @@ export function paymentReceiptEmail(
   r: { workspace: string; plan: string; members?: string; amountCents: number; paidAt: Date; card?: string; invoiceUrl: string },
 ): Mail {
   const month = r.paidAt.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
-  const rows = [row("Plan", r.plan), r.members ? row("Members", r.members) : "", row("Paid", `${usd(r.amountCents)} on ${day(r.paidAt)}`), r.card ? row("Card", r.card) : ""].join("");
+  const rows = [
+    row("Plan", r.plan),
+    r.members ? row("Members", r.members) : "",
+    row("Paid", `${usd(r.amountCents)} on ${day(r.paidAt)}`),
+    r.card ? row("Card", r.card) : "",
+  ].join("");
   return {
     to,
     subject: `Your Depod receipt for ${month}`,
-    html: shell("Payment received", p(`Thanks. Here's your receipt for ${esc(r.workspace)}.`) + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px">${rows}</table>` + button(r.invoiceUrl, "Download invoice")),
+    html: shell(
+      "Payment received",
+      p(`Thanks. Here's your receipt for ${esc(r.workspace)}.`) +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px">${rows}</table>` +
+        button(r.invoiceUrl, "Download invoice"),
+    ),
     text: `Payment received for ${r.workspace}.\nPlan: ${r.plan}\n${r.members ? `Members: ${r.members}\n` : ""}Paid: ${usd(r.amountCents)} on ${day(r.paidAt)}\n${r.card ? `Card: ${r.card}\n` : ""}Invoice: ${r.invoiceUrl}`,
   };
 }
@@ -168,7 +176,12 @@ export function paymentReceiptEmail(
 export function paymentFailedEmail(to: string, f: { workspace: string; card?: string; graceUntil: Date; url: string }): Mail {
   const by = f.graceUntil.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const body = `We couldn't charge ${f.card ? `the ${f.card}` : "your card"} for ${f.workspace}. Update your card by ${by} to keep editing. After that the workspace becomes read-only until payment works. Nothing is deleted.`;
-  return { to, subject: "Your Depod payment didn't go through", html: shell("Your payment didn't go through", p(esc(body)) + button(f.url, "Update card")), text: `${body}\nUpdate card: ${f.url}` };
+  return {
+    to,
+    subject: "Your Depod payment didn't go through",
+    html: shell("Your payment didn't go through", p(esc(body)) + button(f.url, "Update card")),
+    text: `${body}\nUpdate card: ${f.url}`,
+  };
 }
 
 /** 60f Trial ending. */
@@ -176,4 +189,21 @@ export function trialEndingEmail(to: string, t: { workspace: string; days: numbe
   const title = `Your Team trial ends in ${t.days} day${t.days === 1 ? "" : "s"}`;
   const body = `Choose a plan to keep roles, comments, reactions and the locked direction for ${t.workspace}. If you don't, the workspace moves to Free and anything above Free limits becomes read-only.`;
   return { to, subject: title, html: shell(title, p(esc(body)) + button(t.url, "Choose a plan")), text: `${title}.\n${body}\nChoose a plan: ${t.url}` };
+}
+
+/** M2: someone on a phone asks for the link to open on a computer. */
+export function computerLinkEmail(to: string, url: string): Mail {
+  const body = "Here's the link you asked for. Open it on a computer to drop your references in and build your first bento.";
+  return { to, subject: "Your Depod link", html: shell("Open Depod on a computer", p(body) + button(url, "Open Depod")), text: `${body}\n${url}` };
+}
+
+/** M4: an Enterprise enquiry, sent to the Depod team. */
+export function enterpriseLeadEmail(to: string, l: { name: string; email: string; company: string; size: string; note: string }): Mail {
+  const rows = [`Name: ${l.name}`, `Email: ${l.email}`, `Company: ${l.company}`, `Design team size: ${l.size}`, `Note: ${l.note || "—"}`];
+  return {
+    to,
+    subject: `Enterprise enquiry: ${l.company}`,
+    html: shell("Enterprise enquiry", rows.map((r) => p(esc(r), false)).join("")),
+    text: rows.join("\n"),
+  };
 }

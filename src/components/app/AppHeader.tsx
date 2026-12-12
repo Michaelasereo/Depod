@@ -35,7 +35,11 @@ export async function AppHeader({
   const items = all.map((w) => ({ id: w.id, label: workspaceLabel(w, name), plan: planLabel(w.plan), kind: w.kind, logo: logos.get(w.id) ?? null }));
   const label = items.find((i) => i.id === workspaceId)?.label ?? "Workspace";
   return (
-    <TopNav current={current} workspace={label} initials={initialsOf(name)} switcher={<WorkspaceSwitcher items={items} currentId={workspaceId} label={label} />}
+    <TopNav
+      current={current}
+      workspace={label}
+      initials={initialsOf(name)}
+      switcher={<WorkspaceSwitcher items={items} currentId={workspaceId} label={label} />}
       bell={<NotificationsBell userId={user.id} initialUnread={count ?? 0} />}
     />
   );

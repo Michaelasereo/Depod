@@ -43,14 +43,24 @@ export function TopNav({
           <Wordmark className="text-text-primary" />
         </Link>
         <nav className="flex gap-1">
-          <NavLink href="/home" selected={current === "home"}>Home</NavLink>
-          <NavLink href="/projects" selected={current === "projects"}>Projects</NavLink>
-          <NavLink href="/shared" selected={current === "shared"}>Shared with me</NavLink>
+          <NavLink href="/home" selected={current === "home"}>
+            Home
+          </NavLink>
+          <NavLink href="/projects" selected={current === "projects"}>
+            Projects
+          </NavLink>
+          <NavLink href="/shared" selected={current === "shared"}>
+            Shared with me
+          </NavLink>
         </nav>
       </div>
       <div className="flex items-center gap-2.5">
         {bell ?? <IconButton icon="bell" label="Notifications" />}
-        {switcher ?? <Button variant="secondary" trailingIcon="chevron-down">{workspace}</Button>}
+        {switcher ?? (
+          <Button variant="secondary" trailingIcon="chevron-down">
+            {workspace}
+          </Button>
+        )}
         <Avatar initials={initials} size={32} />
       </div>
     </header>
@@ -76,8 +86,13 @@ export function SettingsNavItem({ href, selected, children }: { href: string; se
 /* Figma: Moodboard card (62:1052) — bento thumbnail, Name, Details, more menu. */
 // Tile rectangles from Figma (x, y, w, h inside the 320×208 thumbnail).
 const thumbTiles: Array<[number, number, number, number]> = [
-  [8, 8, 140, 124], [154, 8, 76, 58], [154, 72, 76, 60], [236, 8, 76, 124],
-  [8, 138, 92, 62], [106, 138, 124, 62], [236, 138, 76, 62],
+  [8, 8, 140, 124],
+  [154, 8, 76, 58],
+  [154, 72, 76, 60],
+  [236, 8, 76, 124],
+  [8, 138, 92, 62],
+  [106, 138, 124, 62],
+  [236, 138, 76, 62],
 ];
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 export function MoodboardCard({
@@ -104,7 +119,10 @@ export function MoodboardCard({
               key={i}
               className="absolute rounded-[10px] bg-cover bg-center"
               style={{
-                left: pct(x, 320), top: pct(y, 208), width: pct(w, 320), height: pct(h, 208),
+                left: pct(x, 320),
+                top: pct(y, 208),
+                width: pct(w, 320),
+                height: pct(h, 208),
                 ...(img.startsWith("#") ? { backgroundColor: img } : { backgroundImage: `url(${img})` }),
               }}
             />
@@ -113,7 +131,9 @@ export function MoodboardCard({
       </Link>
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Link href={href} className="truncate text-label-13 text-text-primary">{name}</Link>
+          <Link href={href} className="truncate text-label-13 text-text-primary">
+            {name}
+          </Link>
           <span className="truncate text-caption-12 text-text-secondary">{details}</span>
         </div>
         <IconButton icon="more" label={`More for ${name}`} size="small" onClick={(e) => onMore?.(e.currentTarget.getBoundingClientRect())} />

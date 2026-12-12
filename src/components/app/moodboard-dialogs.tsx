@@ -49,7 +49,14 @@ export function NewMoodboardDialog({
           });
         }}
       >
-        <Modal title="New moodboard" secondaryLabel="Cancel" onSecondary={onClose} primaryLabel={pending ? "Creating…" : "Create moodboard"} primaryType="submit" onClose={onClose}>
+        <Modal
+          title="New moodboard"
+          secondaryLabel="Cancel"
+          onSecondary={onClose}
+          primaryLabel={pending ? "Creating…" : "Create moodboard"}
+          primaryType="submit"
+          onClose={onClose}
+        >
           <label className="flex flex-col gap-2">
             <span className="text-label-13 text-text-primary">Name</span>
             <Input name="name" placeholder="Spring campaign" autoFocus maxLength={120} />
@@ -58,7 +65,11 @@ export function NewMoodboardDialog({
             <span className="text-label-13 text-text-primary">Project</span>
             <span className="flex h-10 items-center gap-2 rounded-[10px] border border-border-strong bg-bg-surface px-3 text-body-15">
               <Icon name="folder" className="text-icon-secondary" />
-              <select name="project" defaultValue={defaultProjectId ?? ""} className="min-w-0 flex-1 appearance-none bg-transparent text-text-primary outline-none">
+              <select
+                name="project"
+                defaultValue={defaultProjectId ?? ""}
+                className="min-w-0 flex-1 appearance-none bg-transparent text-text-primary outline-none"
+              >
                 <option value="">No project</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -122,7 +133,12 @@ export function MoveDialog({
                   current ? "text-text-tertiary" : "text-text-primary hover:bg-bg-hover",
                 )}
               >
-                <span className={cn("size-[18px] shrink-0 rounded-full bg-bg-surface", on ? "border-[5px] border-border-focus" : "border-[1.5px] border-border-strong")} />
+                <span
+                  className={cn(
+                    "size-[18px] shrink-0 rounded-full bg-bg-surface",
+                    on ? "border-[5px] border-border-focus" : "border-[1.5px] border-border-strong",
+                  )}
+                />
                 {p.name}
                 {current && " (current)"}
               </button>
@@ -188,8 +204,14 @@ export function PlanLimitDialog({ kind, plan, onClose }: { kind: "images" | "moo
   const router = useRouter();
   const copy =
     kind === "images"
-      ? { title: "You've reached 50 images", body: "Free moodboards hold 50 images each. Upgrade to Pro for 500 per moodboard, or remove a few to keep adding." }
-      : { title: "You've reached 3 moodboards", body: "The Free plan holds 3 moodboards. Upgrade to Pro for unlimited moodboards, or delete one to start another." };
+      ? {
+          title: "You've reached 50 images",
+          body: "Free moodboards hold 50 images each. Upgrade to Pro for 500 per moodboard, or remove a few to keep adding.",
+        }
+      : {
+          title: "You've reached 3 moodboards",
+          body: "The Free plan holds 3 moodboards. Upgrade to Pro for unlimited moodboards, or delete one to start another.",
+        };
   return (
     <Overlay onClose={onClose}>
       <Modal

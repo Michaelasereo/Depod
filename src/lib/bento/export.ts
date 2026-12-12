@@ -58,11 +58,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.roundRect(x, y, w, h, r);
 }
 
-export async function renderBento(
-  tiles: Tile[],
-  loaded: Map<string, HTMLImageElement>,
-  opts: { size: 1 | 2; mark: boolean },
-): Promise<Blob> {
+export async function renderBento(tiles: Tile[], loaded: Map<string, HTMLImageElement>, opts: { size: 1 | 2; mark: boolean }): Promise<Blob> {
   const k = opts.size * 2;
   const { width, height } = exportSize(tiles, opts.size);
   const canvas = document.createElement("canvas");
