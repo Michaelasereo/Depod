@@ -15,7 +15,10 @@ export function CodeInput({ name = "code", error, autoFocus = true }: { name?: s
   };
 
   const fill = (from: number, text: string) => {
-    const chars = text.replace(/\D/g, "").slice(0, 6 - from).split("");
+    const chars = text
+      .replace(/\D/g, "")
+      .slice(0, 6 - from)
+      .split("");
     if (!chars.length) return;
     const next = [...digits];
     chars.forEach((c, k) => (next[from + k] = c));

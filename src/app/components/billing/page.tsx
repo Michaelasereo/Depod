@@ -9,7 +9,17 @@ export const metadata: Metadata = { title: "Billing states · Depod" };
 
 /* Demo data for Phase 6 screens (12, 13, 27, 28, 51a, 52a, 52b, 55). Not linked from the app. */
 export default function BillingDemo() {
-  const ws = { id: "demo", label: "Studio Co.", kind: "team" as const, plan: "team" as const, isOwner: true, interval: "year" as const, trial: false, cancelling: false, renewsAt: "2026-12-26" };
+  const ws = {
+    id: "demo",
+    label: "Studio Co.",
+    kind: "team" as const,
+    plan: "team" as const,
+    isOwner: true,
+    interval: "year" as const,
+    trial: false,
+    cancelling: false,
+    renewsAt: "2026-12-26",
+  };
   return (
     <div className="flex flex-col gap-16 bg-bg-canvas pb-20">
       <div className="flex flex-col gap-2">
@@ -24,7 +34,18 @@ export default function BillingDemo() {
         <BillingClient
           view="paid"
           payments
-          ws={{ id: "demo", label: "Studio Co.", plan: "team", status: "active", summary: "Team · 5 members · $60 a month", renews: "Renews 26 Dec 2026", cancelling: false, renewsAt: "26 Dec 2026", card: "Visa ending 4417 · expires 08/28", graceUntil: "" }}
+          ws={{
+            id: "demo",
+            label: "Studio Co.",
+            plan: "team",
+            status: "active",
+            summary: "Team · 5 members · $60 a month",
+            renews: "Renews 26 Dec 2026",
+            cancelling: false,
+            renewsAt: "26 Dec 2026",
+            card: "Visa ending 4417 · expires 08/28",
+            graceUntil: "",
+          }}
           invoices={[
             { id: "i1", date: "26 Nov 2026", amount: "$60.00", status: "paid", description: "Team · 5 members · monthly" },
             { id: "i2", date: "26 Oct 2026", amount: "$60.00", status: "paid", description: "Team · 5 members · monthly" },

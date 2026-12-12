@@ -44,7 +44,26 @@ function Library() {
   return (
     <div className="flex flex-col gap-10">
       <Section title="Colour" figma="Depod / Semantic">
-        {["bg-canvas", "bg-surface", "bg-surface-raised", "bg-subtle", "bg-hover", "bg-inverse", "text-primary", "text-secondary", "text-tertiary", "text-danger", "text-success", "border-default", "border-strong", "action-primary", "action-secondary", "action-danger", "status-danger-bg", "status-success-bg"].map((t) => (
+        {[
+          "bg-canvas",
+          "bg-surface",
+          "bg-surface-raised",
+          "bg-subtle",
+          "bg-hover",
+          "bg-inverse",
+          "text-primary",
+          "text-secondary",
+          "text-tertiary",
+          "text-danger",
+          "text-success",
+          "border-default",
+          "border-strong",
+          "action-primary",
+          "action-secondary",
+          "action-danger",
+          "status-danger-bg",
+          "status-success-bg",
+        ].map((t) => (
           <div key={t} className="flex w-[120px] flex-col gap-1.5">
             <span className="h-10 rounded-lg border border-border-default" style={{ background: `var(--${t})` }} />
             <span className="text-caption-12 text-text-secondary">{t}</span>
@@ -84,11 +103,21 @@ function Library() {
           <div key={t} className="flex w-full flex-wrap items-center gap-3">
             <Label>{t}</Label>
             <Button variant={t}>Button</Button>
-            <Button variant={t} forceHover>Hover</Button>
-            <Button variant={t} disabled>Disabled</Button>
-            <Button variant={t} leadingIcon="plus" trailingIcon="arrow-right">With icons</Button>
-            <Button variant={t} size="small">Small</Button>
-            <Button variant={t} size="small" leadingIcon="plus">Small icon</Button>
+            <Button variant={t} forceHover>
+              Hover
+            </Button>
+            <Button variant={t} disabled>
+              Disabled
+            </Button>
+            <Button variant={t} leadingIcon="plus" trailingIcon="arrow-right">
+              With icons
+            </Button>
+            <Button variant={t} size="small">
+              Small
+            </Button>
+            <Button variant={t} size="small" leadingIcon="plus">
+              Small icon
+            </Button>
           </div>
         ))}
       </Section>
@@ -115,7 +144,9 @@ function Library() {
           <Radio key={i} selected={radio === i} onSelect={() => setRadio(i)} label={`Option ${i + 1}`} />
         ))}
         {["All", "Mine", "Shared"].map((c, i) => (
-          <Chip key={c} selected={chip === i} onClick={() => setChip(i)}>{c}</Chip>
+          <Chip key={c} selected={chip === i} onClick={() => setChip(i)}>
+            {c}
+          </Chip>
         ))}
       </Section>
 
@@ -131,7 +162,9 @@ function Library() {
 
       <Section title="Badge and avatar" figma="Badge, Avatar">
         <Badge>Neutral</Badge>
-        <Badge type="inverse" icon="lock">Locked</Badge>
+        <Badge type="inverse" icon="lock">
+          Locked
+        </Badge>
         <Badge type="success">Paid</Badge>
         <Badge type="danger">Failed</Badge>
         <Avatar initials="MA" size={20} />
@@ -154,10 +187,16 @@ function Library() {
       <Section title="Menu and modal" figma="Menu, Menu item, Modal">
         <Menu>
           <MenuItem icon="link">Copy link</MenuItem>
-          <MenuItem icon="copy" forceHover>Duplicate</MenuItem>
-          <MenuItem icon="eye" checked>Show comments</MenuItem>
+          <MenuItem icon="copy" forceHover>
+            Duplicate
+          </MenuItem>
+          <MenuItem icon="eye" checked>
+            Show comments
+          </MenuItem>
           <MenuDivider />
-          <MenuItem icon="trash" danger>Delete</MenuItem>
+          <MenuItem icon="trash" danger>
+            Delete
+          </MenuItem>
         </Menu>
         <Modal
           title="Delete moodboard?"
@@ -183,7 +222,13 @@ function Library() {
         <Toolbar active={tool} onChange={setTool} />
         <Zoom percent={72} />
         <CanvasNavLeft parent="Brand refresh" current="Moodboard name" />
-        <CanvasNavRight people={[{ initials: "MA", name: "Michael" }, { initials: "TO", name: "Tolu" }, { initials: "AD", name: "Ada" }]} />
+        <CanvasNavRight
+          people={[
+            { initials: "MA", name: "Michael" },
+            { initials: "TO", name: "Tolu" },
+            { initials: "AD", name: "Ada" },
+          ]}
+        />
       </Section>
 
       <Section title="Bento tile" figma="Bento tile · State">
@@ -199,10 +244,14 @@ function Library() {
         <div className="w-full overflow-hidden rounded-xl border border-border-default">
           <TopNav current="home" workspace="Michael's team" initials="MA" />
         </div>
-        <NavLink href="#" selected>Home</NavLink>
+        <NavLink href="#" selected>
+          Home
+        </NavLink>
         <NavLink href="#">Projects</NavLink>
         <div className="flex flex-col gap-1">
-          <SettingsNavItem href="#" selected>Account</SettingsNavItem>
+          <SettingsNavItem href="#" selected>
+            Account
+          </SettingsNavItem>
           <SettingsNavItem href="#">Preferences</SettingsNavItem>
           <SettingsNavItem href="#">Security</SettingsNavItem>
         </div>
@@ -218,7 +267,13 @@ function Library() {
       </Section>
 
       <Section title={`Illustrations and empty state (${Object.keys(illustrations).length})`} figma="Illustration/*, Empty state">
-        <EmptyState illustration="home-first" title="No moodboards yet" body="Drop images to start your first moodboard." actionLabel="New moodboard" actionIcon="plus" />
+        <EmptyState
+          illustration="home-first"
+          title="No moodboards yet"
+          body="Drop images to start your first moodboard."
+          actionLabel="New moodboard"
+          actionIcon="plus"
+        />
         {(Object.keys(illustrations) as IllustrationName[]).map((n) => (
           <div key={n} className="flex flex-col items-center gap-1">
             <Illustration name={n} className="h-[100px] w-auto" />
@@ -244,13 +299,33 @@ function SiteLibrary() {
           <FeatureItem icon="grid" title="Auto-arranging bento" body="Pick a starter layout; it re-arranges as you add images." />
         </div>
         <div className="w-full max-w-[880px]">
-          <FaqItem defaultOpen question="Do I need an account to try it?" answer="No. Drop images on the demo above. You only sign up when you want to save or export." />
+          <FaqItem
+            defaultOpen
+            question="Do I need an account to try it?"
+            answer="No. Drop images on the demo above. You only sign up when you want to save or export."
+          />
           <FaqItem question="Can I cancel anytime?" answer="" />
         </div>
       </Section>
       <Section title="Plan card" figma="Plan card · Highlight">
-        <PlanCard name="Pro" price="$8" unit="a month" features={["Unlimited moodboards", "500 images each", "No export mark", "Saved versions"]} actionLabel="Choose Pro" actionHref="#" />
-        <PlanCard highlight name="Team" price="$12" unit="per member a month" features={["Everything in Pro", "Roles, comments, reactions", "Lock a direction", "2,000 images each"]} actionLabel="Start Team trial" actionHref="#" note="14-day trial, no card" />
+        <PlanCard
+          name="Pro"
+          price="$8"
+          unit="a month"
+          features={["Unlimited moodboards", "500 images each", "No export mark", "Saved versions"]}
+          actionLabel="Choose Pro"
+          actionHref="#"
+        />
+        <PlanCard
+          highlight
+          name="Team"
+          price="$12"
+          unit="per member a month"
+          features={["Everything in Pro", "Roles, comments, reactions", "Lock a direction", "2,000 images each"]}
+          actionLabel="Start Team trial"
+          actionHref="#"
+          note="14-day trial, no card"
+        />
       </Section>
     </div>
   );
@@ -263,11 +338,17 @@ export function Showcase() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-display-40">Components</h1>
-          <p className="text-body-15 text-text-secondary">Every Figma component in code. App components show light and dark side by side; the marketing site is light only.</p>
+          <p className="text-body-15 text-text-secondary">
+            Every Figma component in code. App components show light and dark side by side; the marketing site is light only.
+          </p>
         </div>
         <div className="flex gap-2">
-          <Chip selected={view === "app"} onClick={() => setView("app")}>App</Chip>
-          <Chip selected={view === "site"} onClick={() => setView("site")}>Marketing site</Chip>
+          <Chip selected={view === "app"} onClick={() => setView("app")}>
+            App
+          </Chip>
+          <Chip selected={view === "site"} onClick={() => setView("site")}>
+            Marketing site
+          </Chip>
         </div>
       </header>
       {view === "app" ? (
