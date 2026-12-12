@@ -74,7 +74,7 @@ export function TryBoard({ signedIn = false, className }: { signedIn?: boolean; 
           .map((id) => byId.get(id) ?? images.find((i) => i.id === id))
           .filter((i): i is Shown => !!i)
           .map((i) => ({ id: i.id, ratio: i.width / i.height })),
-        { starter: "hero-left", seed: nextSeed, previous },
+        { starter: "hero-left", cols: 4, seed: nextSeed, previous },
       ),
     [byId, images],
   );
@@ -115,7 +115,7 @@ export function TryBoard({ signedIn = false, className }: { signedIn?: boolean; 
     setTiles(
       arrange(
         ids.map((id) => map.get(id)!).map((i) => ({ id: i.id, ratio: i.width / i.height })),
-        { starter: "hero-left", seed, previous: tiles },
+        { starter: "hero-left", cols: 4, seed, previous: tiles },
       ),
     );
     setBusy(false);

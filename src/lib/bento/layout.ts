@@ -43,7 +43,7 @@ export const MAX_ZOOM = 3;
 
 export type LayoutOptions = {
   starter: StarterLayout;
-  /** Columns in the grid. Default 4. */
+  /** Columns in the grid. Leave it out to let the bento grow wider as it fills (20i). */
   cols?: number;
   /** Shuffle seed. Same seed, same layout. */
   seed?: number;
@@ -52,6 +52,20 @@ export type LayoutOptions = {
 };
 
 export const DEFAULT_COLS = 4;
+/** 20i: the bento grows sideways up to this many columns. */
+export const MAX_COLS = 12;
+/** Tiles are at most this many rows tall, so a wide bento can stay 3 rows high. */
+const MAX_TILE_ROWS = 3;
+
+/* Pixel geometry of the bento at 100%: 170 × 196 cells, 8 px gaps, 12 px padding (Figma). */
+export const CELL_W = 170;
+export const CELL_H = 196;
+export const CELL_GAP = 8;
+export const BENTO_PAD = 12;
+/** Width of the bento's tile area for this many columns (704 for 4). */
+export const gridWidth = (cols: number) => cols * CELL_W + (cols - 1) * CELL_GAP;
+/** The columns a layout uses: its widest tile edge, never fewer than 4. */
+export const colsOf = (tiles: Tile[]) => tiles.reduce((m, t) => Math.max(m, t.x + t.w), DEFAULT_COLS);
 
 /** Small, fast, seeded random numbers (mulberry32). */
 export function rng(seed: number) {
@@ -82,7 +96,11 @@ const closest = (ratio: number, shapes: Size[]) => shapes.reduce((best, s) => (m
 
 class Grid {
   private cells: Array<Array<string | null>> = [];
-  constructor(readonly cols: number) {}
+  /** With a row cap, the grid fills column by column (a strip that grows sideways, 20i). */
+  constructor(
+    readonly cols: number,
+    readonly rowCap?: number,
+  ) {}
 
   private row(y: number) {
     while (this.cells.length <= y) this.cells.push(Array(this.cols).fill(null));
@@ -98,7 +116,7 @@ class Grid {
     return y < this.cells.length ? this.cells[y][x] : null;
   }
   fits(x: number, y: number, s: Size) {
-    if (x < 0 || y < 0 || x + s.w > this.cols) return false;
+    if (x < 0 || y < 0 || x + s.w > this.cols || (this.rowCap && y + s.h > this.rowCap)) return false;
     for (let dy = 0; dy < s.h; dy++) for (let dx = 0; dx < s.w; dx++) if (this.row(y + dy)[x + dx]) return false;
     return true;
   }
@@ -107,6 +125,10 @@ class Grid {
   }
   /** First free spot for a size, scanning row by row from the top. */
   firstFit(s: Size): { x: number; y: number } | null {
+    if (this.rowCap) {
+      for (let x = 0; x + s.w <= this.cols; x++) for (let y = 0; y + s.h <= this.rowCap; y++) if (this.fits(x, y, s)) return { x, y };
+      return null;
+    }
     for (let y = 0; y < this.cells.length + s.h + 1; y++) for (let x = 0; x + s.w <= this.cols; x++) if (this.fits(x, y, s)) return { x, y };
     return null;
   }
@@ -127,7 +149,7 @@ function fitSize(img: BentoImage, r: () => number, bigLeft: number, cols: number
 function heroSize(img: BentoImage, cols: number): Size {
   return closest(
     img.ratio,
-    [{ w: 2, h: 4 }, { w: 2, h: 3 }, BIG, { w: 3, h: 2 }, { w: 4, h: 2 }].filter((s) => s.w <= cols),
+    [{ w: 2, h: 3 }, BIG, { w: 3, h: 2 }, { w: 4, h: 2 }].filter((s) => s.w <= cols && s.h <= MAX_TILE_ROWS),
   );
 }
 
@@ -141,17 +163,45 @@ function shuffled<T>(list: T[], r: () => number) {
   return out;
 }
 
+/**
+ * 20i: the bento starts 4 columns wide and adds columns instead of rows as it fills. It stays up to
+ * 3 rows tall, or taller only once it's at least 16:9, up to MAX_COLS columns.
+ */
 export function arrange(images: BentoImage[], opts: LayoutOptions): Tile[] {
-  const cols = Math.max(2, opts.cols ?? DEFAULT_COLS);
+  if (opts.cols) return arrangeAt(images, opts, opts.cols)!;
+  const locked = (opts.previous ?? []).filter((t) => t.locked);
+  const lockedRight = locked.reduce((m, t) => Math.max(m, t.x + t.w), DEFAULT_COLS);
+  const lockedRows = locked.reduce((m, t) => Math.max(m, t.y + t.h), 0);
+  // Today's 4-column bento while it's up to 3 rows tall.
+  const four = lockedRight <= DEFAULT_COLS ? arrangeAt(images, opts, DEFAULT_COLS) : null;
+  if (four && rowsOf(four) <= 3) return four;
+  // Then a strip that grows sideways: 3 rows, or more rows once the bento is at least 16:9.
+  const area = (four ?? arrangeAt(images, opts, MAX_COLS)!).reduce((n, t) => n + t.w * t.h, 0);
+  // A strip taller than this can't be 16:9 even at full width, so past it the bento just gets taller.
+  const tallest = Math.max(3, Math.floor((gridWidth(MAX_COLS) * 9) / 16 / (CELL_H + CELL_GAP)));
+  for (let rows = Math.max(3, lockedRows, Math.ceil(area / MAX_COLS)); rows <= Math.max(tallest, lockedRows); rows++) {
+    const strip = arrangeAt(images, opts, MAX_COLS, rows);
+    if (!strip) continue;
+    const cols = colsOf(strip);
+    if (cols < lockedRight) continue;
+    if (rows === 3 || gridWidth(cols) / (rows * CELL_H + (rows - 1) * CELL_GAP) >= 16 / 9) return strip;
+  }
+  return arrangeAt(images, opts, MAX_COLS)!;
+}
+
+const rowsOf = (tiles: Tile[]) => tiles.reduce((m, t) => Math.max(m, t.y + t.h), 0);
+
+function arrangeAt(images: BentoImage[], opts: LayoutOptions, colCount: number, rowCap?: number): Tile[] | null {
+  const cols = Math.max(2, colCount);
   const r = rng(opts.seed ?? 1);
-  const grid = new Grid(cols);
+  const grid = new Grid(cols, rowCap);
   const byId = new Map(images.map((i) => [i.id, i]));
   const tiles: Tile[] = [];
 
   // 1. Locked tiles keep their cells (if the image is still here and the cells are free).
   for (const t of opts.previous ?? []) {
     if (!t.locked || !byId.has(t.imageId)) continue;
-    const s = { w: Math.min(t.w, cols), h: t.h };
+    const s = { w: Math.min(t.w, cols), h: Math.min(t.h, MAX_TILE_ROWS) };
     if (!grid.fits(t.x, t.y, s)) continue;
     grid.put(t.imageId, t.x, t.y, s);
     tiles.push({ ...t, ...s, locked: true });
@@ -173,7 +223,8 @@ export function arrange(images: BentoImage[], opts: LayoutOptions): Tile[] {
     if (opts.starter === "even-grid") s = SMALL;
     else if (i === 0 && total > 1 && !tiles.some((t) => t.w * t.h >= 4)) {
       // The hero: the first free image, as large as the starter asks. A full-width hero only suits wide images.
-      if (opts.starter === "hero-top" && img.ratio >= 1.2) s = { w: cols, h: total > cols && img.ratio < 2.2 ? 2 : 1 };
+      // In a sideways-growing strip there's no fixed width to span, so hero-top behaves like hero-left.
+      if (opts.starter === "hero-top" && img.ratio >= 1.2 && !rowCap) s = { w: cols, h: total > cols && img.ratio < 2.2 ? 2 : 1 };
       else s = heroSize(img, cols);
       bigLeft--;
     } else {
@@ -210,14 +261,20 @@ export function arrange(images: BentoImage[], opts: LayoutOptions): Tile[] {
       const at = grid.firstFit(s);
       if (!at) continue;
       const fit = misfit(img.ratio, s) + (s === want ? 0 : 0.05);
-      if (!best || at.y < best.at.y || (at.y === best.at.y && fit < best.fit)) best = { s, at, fit };
+      const [a, b] = rowCap ? [at.x, best?.at.x ?? 0] : [at.y, best?.at.y ?? 0];
+      if (!best || a < b || (a === b && fit < best.fit)) best = { s, at, fit };
     }
-    const { s, at } = best ?? { s: SMALL, at: grid.firstFit(SMALL)! };
+    if (!best) {
+      const at = grid.firstFit(SMALL);
+      if (!at) return null; // doesn't fit within the row cap
+      best = { s: SMALL, at, fit: 0 };
+    }
+    const { s, at } = best;
     grid.put(img.id, at.x, at.y, s);
     tiles.push({ imageId: img.id, x: at.x, y: at.y, ...s, locked: false });
   }
 
-  fillHoles(grid, tiles, byId);
+  fillHoles(grid, tiles, byId, rowCap ? colsOf(tiles) : cols);
 
   // A tile keeps its crop while its shape stays the same; a new shape starts centred again.
   const before = new Map((opts.previous ?? []).map((t) => [t.imageId, t]));
@@ -234,7 +291,7 @@ export function arrange(images: BentoImage[], opts: LayoutOptions): Tile[] {
  * widen the tile to the left of a hole, or lengthen the tile above it, when its whole edge is free.
  * The last row can end short only when nothing can grow into it.
  */
-function fillHoles(grid: Grid, tiles: Tile[], images: Map<string, BentoImage>) {
+function fillHoles(grid: Grid, tiles: Tile[], images: Map<string, BentoImage>, width: number) {
   const byId = new Map(tiles.map((t) => [t.imageId, t]));
   const ratioOf = (t: Tile) => images.get(t.imageId)?.ratio ?? 1;
   let changed = true;
@@ -242,7 +299,7 @@ function fillHoles(grid: Grid, tiles: Tile[], images: Map<string, BentoImage>) {
     changed = false;
     const rows = grid.rows;
     for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < grid.cols; x++) {
+      for (let x = 0; x < width; x++) {
         if (grid.at(x, y)) continue;
         // Each neighbour that could grow into the hole, and how well its image would fit the new shape.
         const options: Array<{ t: Tile; apply: () => void; fit: number }> = [];
@@ -254,7 +311,7 @@ function fillHoles(grid: Grid, tiles: Tile[], images: Map<string, BentoImage>) {
             apply: () => (grid.put(left.imageId, x, left.y, { w: 1, h: left.h }), (left.w += 1)),
           });
         const up = y > 0 ? byId.get(grid.at(x, y - 1) ?? "") : undefined;
-        if (up && !up.locked && up.y + up.h === y && up.x === x && grid.fits(up.x, y, { w: up.w, h: 1 }))
+        if (up && !up.locked && up.h < MAX_TILE_ROWS && up.y + up.h === y && up.x === x && grid.fits(up.x, y, { w: up.w, h: 1 }))
           options.push({
             t: up,
             fit: misfit(ratioOf(up), { w: up.w, h: up.h + 1 }),
