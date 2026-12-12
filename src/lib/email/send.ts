@@ -121,3 +121,25 @@ export function inviteEmail(to: string, i: { inviter: string; workspace: string;
     text: `${title}.\n${roleBlurb(i.role)}\nAccept the invite: ${i.url}\nIt expires in 7 days.`,
   };
 }
+
+type SummaryItem = { kind: string; text: string };
+/** 60c Daily summary: yesterday in one workspace. */
+export function dailySummaryEmail(to: string, s: { workspace: string; items: SummaryItem[]; url: string }): Mail {
+  const comments = s.items.filter((i) => i.kind === "comment" || i.kind === "reply").length;
+  const locks = s.items.filter((i) => i.kind === "lock");
+  const rest = s.items.filter((i) => i.kind !== "lock");
+  const parts = [comments && `${comments} comment${comments === 1 ? "" : "s"}`, locks.length && `${locks.length} direction${locks.length === 1 ? "" : "s"}`].filter(Boolean);
+  const subject = `Yesterday in ${s.workspace}${parts.length ? `: ${parts.join(", ")}` : ""}`;
+  const lockBlocks = locks.map((l) => `<p style="margin:0 0 16px;padding:12px 14px;background:#f2f2f2;border-radius:10px;font-size:13px">🔒 ${esc(l.text)}</p>`).join("");
+  const lines = rest
+    .slice(0, 12)
+    .map((i) => `<p style="margin:0 0 10px;font-size:15px;line-height:1.45;color:#0a0a0a">${esc(i.text)}</p>`)
+    .join("");
+  const more = rest.length > 12 ? p(`And ${rest.length - 12} more.`) : "";
+  return {
+    to,
+    subject,
+    html: shell(esc(`Yesterday in ${s.workspace}`), lockBlocks + lines + more + button(s.url, "Open Depod")),
+    text: `${subject}\n\n${s.items.map((i) => `- ${i.text}`).join("\n")}\n\nOpen Depod: ${s.url}\nTurn these off in Preferences.`,
+  };
+}

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
-import type { BentoDoc } from "@/lib/bento/doc";
+import { parseDoc, type BentoDoc } from "@/lib/bento/doc";
 
 /* Saves for the project canvas. Row-level security decides who may write; this only shapes the data. */
 export async function saveProjectBento(projectId: string, doc: BentoDoc) {
@@ -30,4 +30,27 @@ export async function saveProjectBento(projectId: string, doc: BentoDoc) {
     .eq("project_id", projectId);
   if (error) throw new Error("save_failed");
   await supabase.from("projects").update({ updated_at: new Date().toISOString() }).eq("id", projectId);
+}
+
+/** 44a: snapshot the project bento as a version, then lock it. Owners only (row-level security and the trigger). */
+export async function lockDirection(projectId: string) {
+  const v = await verifiedUser();
+  if (!v) redirect("/auth/continue");
+  const { supabase, user } = v;
+  const { data: b } = await supabase.from("bentos").select("id, layout").eq("project_id", projectId).single();
+  if (!b) throw new Error("not_found");
+  const { data: ver, error } = await supabase.from("bento_versions").insert({ bento_id: b.id, layout: b.layout, locked_by: user.id }).select("id, locked_at").single();
+  if (error || !ver) throw new Error("owner_only");
+  const { error: e2 } = await supabase.from("bentos").update({ locked: true }).eq("id", b.id);
+  if (e2) throw new Error("owner_only");
+  const { data: prof } = await supabase.from("profiles").select("name").eq("user_id", user.id).maybeSingle();
+  return { id: ver.id, lockedAt: ver.locked_at as string, by: prof?.name || user.email || "You", tiles: parseDoc(b.layout).tiles };
+}
+
+/** 45a: unlock. The version stays in History. */
+export async function unlockDirection(projectId: string) {
+  const v = await verifiedUser();
+  if (!v) redirect("/auth/continue");
+  const { data, error } = await v.supabase.from("bentos").update({ locked: false }).eq("project_id", projectId).select("id");
+  if (error || !data?.length) throw new Error("owner_only");
 }

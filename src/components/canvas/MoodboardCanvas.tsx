@@ -11,6 +11,10 @@ import { Menu, MenuDivider, MenuItem } from "../ui/overlays";
 import { DeleteMoodboardDialog, PlanLimitDialog } from "../app/moodboard-dialogs";
 import { ExportDialog } from "./ExportDialog";
 import { ShareDialog } from "./ShareDialog";
+import { CommentsPanel, type Target } from "./CommentsPanel";
+import { useComments } from "./useComments";
+import { useLive } from "./useLive";
+import { Badge } from "../ui/display";
 import { Toast } from "../ui/display";
 import { CanvasNavLeft, CanvasNavRight, SharedNavRight, Toolbar, Zoom, type CanvasTool } from "./chrome";
 import { References, REF_WIDTH, masonry } from "./References";
@@ -57,6 +61,11 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<"export" | "delete" | "limit" | "share" | null>(null);
   const [share, setShare] = useState(data.share);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [thread, setThread] = useState<string | null>(null);
+  const [composing, setComposing] = useState<Target | null>(null);
+  const collab = !!data.collab && !!data.me && !shared;
+  const comments = useComments(data.bentoId, collab);
   const [progress, setProgress] = useState<{
     done: number;
     total: number;
@@ -72,18 +81,34 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
   }, []);
 
   const byId = useMemo(() => new Map(images.map((i) => [i.id, i])), [images]);
+  const live = useLive({
+    enabled: collab,
+    bentoId: data.bentoId,
+    moodboardId: data.id,
+    me: data.me,
+    onDoc: setDoc,
+    onImage: (img) => setImages((list) => (list.some((i) => i.id === img.id) ? list : [...list, img])),
+  });
+  const liveSaved = live.saved;
+  // A link from a notification (26) opens its thread: /m/[id]?c=[comment].
+  useEffect(() => {
+    if (!collab) return;
+    const c = new URLSearchParams(window.location.search).get("c");
+    if (c) queueMicrotask(() => (setCommentsOpen(true), setThread(c)));
+  }, [collab]);
   const inBento = useMemo(() => new Set(doc.tiles.map((t) => t.imageId)), [doc.tiles]);
 
   // ── Saving ────────────────────────────────────────────────────────────────
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const save = useCallback(
     (next: BentoDoc) => {
+      liveSaved(next);
       clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => {
         api.saveBento(next).catch(() => showToast("Couldn't save. Check your connection."));
       }, 400);
     },
-    [api, showToast],
+    [api, showToast, liveSaved],
   );
 
   /** Re-runs the layout engine for these bento images and saves. Locked tiles stay. */
@@ -298,6 +323,12 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
   const { ref: viewportRef, view, panning, grab, zoomIn, zoomOut, handlers } = useViewport({ width: WORLD_W, height: Math.min(worldH, 900) }, tool === "hand");
 
   const ready = images.filter((i) => !i.status);
+  const tileOrder = [...doc.tiles].sort((a, b) => a.y - b.y || a.x - b.x).map((t) => t.imageId);
+  const placeOf = (imageId: string | null) => {
+    if (!imageId) return "On the bento";
+    const n = tileOrder.indexOf(imageId);
+    return n >= 0 ? `On tile ${n + 1}` : "On a reference";
+  };
 
   return (
     <div
@@ -347,6 +378,9 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
               onBrowse={() => fileInput.current?.click()}
               onOpen={setDetail}
               onRetry={retry}
+              pins={collab ? comments.pins : undefined}
+              commentMode={tool === "comment"}
+              onComment={(id) => (setCommentsOpen(true), setThread(null), setComposing({ imageId: id }))}
             />
           </div>
           <div className="absolute" style={{ left: BENTO_X, top: TOP + 8, width: BENTO_WIDTH }}>
@@ -366,6 +400,11 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
               onDropImages={addToBento}
               onAddAll={() => addToBento(ready.map((i) => i.id))}
               toast={showToast}
+              pins={collab ? comments.pins : undefined}
+              commentMode={tool === "comment"}
+              onComment={collab ? (id) => (setTool("comment"), setCommentsOpen(true), setThread(null), setComposing({ imageId: id })) : undefined}
+              editing={live.editing}
+              headerExtra={live.label ? <Badge type="inverse">{live.label}</Badge> : null}
             />
           </div>
         </div>
@@ -413,11 +452,31 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
           only={shared ? ["hand"] : ["select", "hand", "images", "comment"]}
           onChange={(t) => {
             if (t === "images") return fileInput.current?.click();
-            if (t === "comment") return showToast("Comments come with teams.");
+            if (t === "comment") {
+              if (!collab) return showToast("Comments come with teams.");
+              setCommentsOpen(true);
+            } else setComposing(null);
             setTool(t);
           }}
         />
       </div>
+      {commentsOpen && collab && (
+        <CommentsPanel
+          comments={comments.comments}
+          names={comments.names}
+          thread={thread}
+          composing={composing}
+          placeOf={placeOf}
+          onOpenThread={(id) => (setThread(id), setComposing(null))}
+          onPost={async (body, imageId, parentId) => {
+            const c = await comments.post(body, imageId, parentId, data.me!.id);
+            setComposing(null);
+            if (c && !parentId) setThread(c.id);
+          }}
+          onResolve={comments.resolve}
+          onClose={() => (setCommentsOpen(false), setComposing(null), setThread(null), setTool("select"))}
+        />
+      )}
       <div className="absolute bottom-6 right-4">
         <Zoom percent={Math.round(view.zoom * 100)} onIn={zoomIn} onOut={zoomOut} />
       </div>

@@ -6,7 +6,7 @@ import { bentoHeight, tileRect, type StarterLayout, type Tile } from "@/lib/bent
 import { STARTERS } from "@/lib/bento/doc";
 import { Icon } from "../icon/Icon";
 import { Button, IconButton } from "../ui/Button";
-import { Badge } from "../ui/display";
+import { Badge, CommentPin } from "../ui/display";
 import { Menu, MenuDivider, MenuItem } from "../ui/overlays";
 import { Illustration } from "../illustration/Illustration";
 import type { CanvasImage } from "./types";
@@ -147,6 +147,10 @@ function TileView({
   onLock,
   onMenu,
   onOpen,
+  pin,
+  commentMode,
+  onComment,
+  editingBy,
 }: {
   tile: Tile;
   img?: CanvasImage;
@@ -155,15 +159,48 @@ function TileView({
   onLock: () => void;
   onMenu: (rect: DOMRect) => void;
   onOpen: () => void;
+  /** Open comments on this tile (17). */
+  pin?: number;
+  commentMode?: boolean;
+  onComment?: () => void;
+  /** 42: someone else is on this tile. */
+  editingBy?: string;
 }) {
   // 41b: no image, or its file didn't load.
   const [broken, setBroken] = useState<string | null>(null);
   const missing = !img || broken === img.url;
   return (
-    <div className={cn("group absolute overflow-hidden rounded-xl", missing ? "bg-status-danger-bg" : "bg-bg-subtle")} style={rect} onDoubleClick={onOpen}>
-      {img && !missing && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={img.url} alt={img.name} draggable={false} className="size-full object-cover" onError={() => setBroken(img.url)} />
+    <div
+      className={cn(
+        "group absolute rounded-xl",
+        missing ? "bg-status-danger-bg" : "bg-bg-subtle",
+        commentMode && "cursor-copy",
+        editingBy && "outline-2 outline-offset-0 outline-border-focus",
+      )}
+      style={rect}
+      onDoubleClick={onOpen}
+      onClick={commentMode ? onComment : undefined}
+    >
+      <div className="absolute inset-0 overflow-hidden rounded-xl">
+        {img && !missing && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={img.url} alt={img.name} draggable={false} className="size-full object-cover" onError={() => setBroken(img.url)} />
+        )}
+      </div>
+      {editingBy && (
+        <span className="absolute -top-2.5 left-2 z-10">
+          <Badge type="inverse">{editingBy}</Badge>
+        </span>
+      )}
+      {!!pin && (
+        <button
+          type="button"
+          aria-label={`${pin} comment${pin === 1 ? "" : "s"}`}
+          onClick={(e) => (e.stopPropagation(), onComment?.())}
+          className="absolute bottom-2 left-2 z-10"
+        >
+          <CommentPin count={pin} />
+        </button>
       )}
       {missing && (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-caption-12 text-text-danger">
@@ -181,7 +218,7 @@ function TileView({
       {canEdit && (
         <div className="absolute right-2 top-2 hidden rounded-[10px] border border-border-default bg-bg-surface-raised p-0.5 shadow-float group-hover:flex has-[[aria-expanded=true]]:flex">
           <IconButton icon={tile.locked ? "unlock" : "lock"} label={tile.locked ? "Unlock tile" : "Lock tile"} size="small" onClick={onLock} />
-          <IconButton icon="comment" label="Comment (comes with teams)" size="small" disabled />
+          <IconButton icon="comment" label="Comment" size="small" onClick={(e) => (e.stopPropagation(), onComment?.())} />
           <IconButton icon="more" label="More" size="small" onClick={(e) => onMenu((e.currentTarget as HTMLElement).getBoundingClientRect())} />
         </div>
       )}
@@ -212,7 +249,25 @@ export function BentoPanel({
   emptyTitle = "Your bento is empty",
   emptyBody = "Select references and press Add to bento, or add them all.",
   footer,
+  headerExtra,
+  actionsExtra,
+  frameClassName,
+  pins,
+  commentMode,
+  onComment,
+  editing,
 }: {
+  /** Badges after the title: "Ada is editing" (42), "Direction" (44b). */
+  headerExtra?: React.ReactNode;
+  /** Shown instead of Shuffle/Settings when the bento can't be edited. */
+  actionsExtra?: React.ReactNode;
+  frameClassName?: string;
+  /** 17: open comment counts per tile, the comment tool, and where a comment goes (null = the whole bento). */
+  pins?: Map<string, number>;
+  commentMode?: boolean;
+  onComment?: (imageId: string | null) => void;
+  /** 42: tile → name of the person on it. */
+  editing?: Map<string, string>;
   tiles: Tile[];
   images: Map<string, CanvasImage>;
   starter: StarterLayout;
@@ -258,7 +313,9 @@ export function BentoPanel({
         <span className="flex items-center gap-2.5">
           <span className="text-label-13 text-text-primary">{title}</span>
           {tiles.length > 0 && badge && <Badge>{badge}</Badge>}
+          {headerExtra}
         </span>
+        {!canEdit && actionsExtra}
         {canEdit && tiles.length > 0 && (
           <span className="flex items-center gap-2">
             <Button
@@ -299,7 +356,13 @@ export function BentoPanel({
 
       <div
         ref={frameRef}
-        className={cn("relative rounded-3xl border bg-bg-surface", over ? "border-border-focus" : "border-border-default")}
+        className={cn(
+          "relative rounded-3xl border bg-bg-surface",
+          over ? "border-border-focus" : "border-border-default",
+          commentMode && "cursor-copy",
+          frameClassName,
+        )}
+        onClick={(e) => commentMode && e.target === e.currentTarget && onComment?.(null)}
         style={{
           padding: PAD,
           minHeight: showPicker || changing || tiles.length === 0 ? 400 : undefined,
@@ -351,7 +414,11 @@ export function BentoPanel({
                 tile={t}
                 img={images.get(t.imageId)}
                 rect={tileRect(t, { width: inner, gap: GAP, rowHeight: rowH })}
-                canEdit={canEdit}
+                canEdit={canEdit && !commentMode}
+                pin={pins?.get(t.imageId)}
+                commentMode={commentMode}
+                onComment={onComment ? () => onComment(t.imageId) : undefined}
+                editingBy={editing?.get(t.imageId)}
                 onLock={() => onLock(t.imageId, !t.locked)}
                 onOpen={() => onOpen(t.imageId)}
                 onMenu={(r) => {
@@ -371,7 +438,11 @@ export function BentoPanel({
         {menu && menuTile && (
           <div ref={menuRef} className="absolute z-20" style={{ left: Math.min(menu.x - 234, width - 246), top: menu.y }}>
             <Menu>
-              <MenuItem icon="comment">Comment</MenuItem>
+              {onComment && (
+                <MenuItem icon="comment" onSelect={() => (setMenu(null), onComment(menu.id))}>
+                  Comment
+                </MenuItem>
+              )}
               <MenuItem icon="image" onSelect={() => (setMenu(null), onReplace(menu.id))}>
                 Replace image
               </MenuItem>

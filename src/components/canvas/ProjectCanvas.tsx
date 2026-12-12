@@ -16,7 +16,14 @@ import { BentoPanel } from "./BentoPanel";
 import { ReplaceImage } from "./dialogs";
 import { ShareDialog } from "./ShareDialog";
 import { useViewport } from "./useViewport";
-import type { CanvasImage, ProjectApi, ProjectBoard, ProjectData, ShareState } from "./types";
+import type { CanvasImage, DirectionVersion, ProjectApi, ProjectBoard, ProjectData, ReactionRow, ShareState } from "./types";
+import { ReactionBar } from "./Reactions";
+import { CommentsPanel, type Target } from "./CommentsPanel";
+import { useComments } from "./useComments";
+import { useLive } from "./useLive";
+import { Modal } from "../ui/overlays";
+import { Scrim } from "./dialogs";
+import { Icon } from "../icon/Icon";
 
 /*
  * The project canvas (Figma 05, 23 empty).
@@ -38,7 +45,9 @@ function BoardCard({
   onToggle,
   selectedIds,
   linked = true,
+  reactions,
 }: {
+  reactions?: React.ReactNode;
   linked?: boolean;
   board: ProjectBoard;
   selected: Set<string>;
@@ -60,6 +69,7 @@ function BoardCard({
         ) : (
           <span className="truncate text-label-13 text-text-primary">{board.name}</span>
         )}
+        {reactions}
       </header>
       {board.tiles.length === 0 ? (
         <div className="flex h-[160px] flex-col items-center justify-center gap-1 rounded-xl bg-bg-subtle text-center">
@@ -99,9 +109,7 @@ function BoardCard({
                   ...r,
                   backgroundImage: img ? `url("${img.url}")` : undefined,
                 }}
-              >
-
-              </button>
+              ></button>
             );
           })}
         </div>
@@ -119,27 +127,47 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
   const [dialog, setDialog] = useState<"share" | "new" | null>(null);
   const [share, setShare] = useState<ShareState>(data.share);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; action?: { label: string; run: () => void } } | null>(null);
+  const [reactions, setReactions] = useState<ReactionRow[]>(data.reactions ?? []);
+  const [locked, setLockedState] = useState(!!data.locked);
+  const [versions, setVersions] = useState<DirectionVersion[]>(data.versions ?? []);
+  const [viewing, setViewing] = useState<DirectionVersion | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [confirm, setConfirm] = useState<"lock" | "unlock" | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [thread, setThread] = useState<string | null>(null);
+  const [composing, setComposing] = useState<Target | null>(null);
+  const collab = !!data.collab && !!data.me && !shared;
+  const comments = useComments(data.bentoId, collab);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
+  const showToast = useCallback((msg: string, action?: { label: string; run: () => void }) => {
+    setToast({ msg, action });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3200);
+    toastTimer.current = setTimeout(() => setToast(null), action ? 5000 : 3200);
   }, []);
 
   const images = useMemo(() => new Map<string, CanvasImage>(data.boards.flatMap((b) => b.images.map((i) => [i.id, i] as const))), [data.boards]);
   const boardOf = useMemo(() => new Map(data.boards.flatMap((b) => b.images.map((i) => [i.id, b.name] as const))), [data.boards]);
   const inBento = useMemo(() => new Set(doc.tiles.map((t) => t.imageId)), [doc.tiles]);
 
+  const live = useLive({ enabled: collab, bentoId: data.bentoId, me: data.me, onDoc: setDoc });
+  const liveSaved = live.saved;
+  useEffect(() => {
+    if (!collab) return;
+    const c = new URLSearchParams(window.location.search).get("c");
+    if (c) queueMicrotask(() => (setCommentsOpen(true), setThread(c)));
+  }, [collab]);
+
   // ── Saving ────────────────────────────────────────────────────────────────
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const save = useCallback(
     (next: BentoDoc) => {
+      liveSaved(next);
       clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => api.saveBento(next).catch(() => showToast("Couldn't save. Check your connection.")), 400);
     },
-    [api, showToast],
+    [api, showToast, liveSaved],
   );
 
   const relayout = useCallback(
@@ -160,7 +188,14 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
   );
 
   const bentoIds = () => doc.tiles.map((t) => t.imageId);
+  // 46: a locked direction can't change; owners get a way to unlock.
+  const blocked = () => {
+    if (!locked) return false;
+    showToast("The direction is locked. Only an owner can unlock it.", data.isOwner ? { label: "Unlock", run: () => setConfirm("unlock") } : undefined);
+    return true;
+  };
   const addToBento = (ids: string[]) => {
+    if (blocked()) return setSelected(new Set());
     const fresh = ids.filter((id) => !inBento.has(id) && images.has(id));
     setSelected(new Set());
     if (!fresh.length) {
@@ -221,6 +256,30 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
   const worldH = TOP + Math.max(...colH, bentoH) + 140;
   const { ref: viewportRef, view, panning, grab, zoomIn, zoomOut, handlers } = useViewport({ width: WORLD_W, height: Math.min(worldH, 900) }, tool === "hand");
 
+  const toggleReaction = (boardId: string, emoji: string, on: boolean) => {
+    if (!data.me || !api.react) return;
+    const me = data.me.id;
+    setReactions((list) =>
+      on ? [...list, { boardId, emoji, userId: me }] : list.filter((r) => !(r.boardId === boardId && r.emoji === emoji && r.userId === me)),
+    );
+    api.react(boardId, emoji, on).catch(() => {
+      setReactions((list) =>
+        on ? list.filter((r) => !(r.boardId === boardId && r.emoji === emoji && r.userId === me)) : [...list, { boardId, emoji, userId: me }],
+      );
+      showToast("Couldn't save your reaction. Try again.");
+    });
+  };
+  const nameOf = (id: string) => comments.names.get(id) ?? data.names?.[id] ?? "Someone";
+  const shownTiles = viewing ? viewing.tiles : doc.tiles;
+  const tileOrder = [...shownTiles].sort((a, b) => a.y - b.y || a.x - b.x).map((t) => t.imageId);
+  const placeOf = (imageId: string | null) => {
+    if (!imageId) return "On the project bento";
+    const n = tileOrder.indexOf(imageId);
+    return n >= 0 ? `On tile ${n + 1}` : "On an image";
+  };
+  const lockedAt = versions[0]?.lockedAt;
+  const fmtDay = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
   const sources = [...new Set(doc.tiles.map((t) => boardOf.get(t.imageId)).filter(Boolean))] as string[];
   const empty = data.boards.length === 0;
 
@@ -257,6 +316,17 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
                       selected={selected}
                       canEdit={data.canEdit}
                       linked={!shared}
+                      reactions={
+                        collab ? (
+                          <ReactionBar
+                            rows={reactions.filter((r) => r.boardId === b.id)}
+                            me={data.me!.id}
+                            nameOf={nameOf}
+                            canReact={!!api.react}
+                            onToggle={(emoji, on) => toggleReaction(b.id, emoji, on)}
+                          />
+                        ) : null
+                      }
                       selectedIds={() => [...selected]}
                       onToggle={(id) =>
                         setSelected((s) => {
@@ -272,6 +342,17 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
               ))}
             </div>
             <div className="absolute" style={{ left: BENTO_X, top: TOP - 4 }}>
+              {viewing && (
+                <div
+                  className="absolute inset-x-3 z-10 flex items-center justify-between gap-3 rounded-xl bg-bg-inverse px-4 py-2.5 text-label-13 text-text-inverse shadow-float"
+                  style={{ bottom: sources.length ? 52 : 12 }}
+                >
+                  <span>Viewing the {fmtDay(viewing.lockedAt)} version · read-only</span>
+                  <button type="button" className="underline underline-offset-4" onClick={() => setViewing(null)}>
+                    Back to current
+                  </button>
+                </div>
+              )}
               <BentoPanel
                 width={BENTO_W}
                 title="Project bento"
@@ -279,11 +360,23 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
                 allowStarter={false}
                 emptyTitle="Build the project bento"
                 emptyBody="Click images in the moodboards to select them, then add them here. You can drag them across too."
-                tiles={doc.tiles}
+                tiles={shownTiles}
                 images={images}
                 starter="hero-left"
                 showPicker={false}
-                canEdit={data.canEdit}
+                canEdit={data.canEdit && !locked && !viewing}
+                headerExtra={
+                  <>
+                    {(locked || viewing) && <Badge type="inverse">Direction</Badge>}
+                    {locked && lockedAt && !viewing && <Badge icon="lock">Locked · {fmtDay(lockedAt)}</Badge>}
+                    {live.label && <Badge type="inverse">{live.label}</Badge>}
+                  </>
+                }
+                frameClassName={locked && !viewing ? "border-2 border-border-focus" : undefined}
+                pins={collab && !viewing ? comments.pins : undefined}
+                commentMode={tool === "comment"}
+                onComment={collab ? (id) => (setTool("comment"), setCommentsOpen(true), setThread(null), setComposing({ imageId: id })) : undefined}
+                editing={live.editing}
                 hasReferences={false}
                 onShuffle={() =>
                   relayout(bentoIds(), {
@@ -295,7 +388,7 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
                 onRemove={remove}
                 onReplace={setReplacing}
                 onOpen={() => {}}
-                onDropImages={addToBento}
+                onDropImages={(ids) => (viewing ? showToast("You're viewing an old version. Go back to current to edit.") : addToBento(ids))}
                 onAddAll={() => {}}
                 toast={showToast}
                 footer={
@@ -340,7 +433,21 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
         {shared ? (
           <SharedNavRight signedIn={shared.signedIn} initials={shared.initials} signInHref={shared.signInHref} />
         ) : (
-          <CanvasNavRight people={data.people} secondaryLabel="Share" primaryLabel={null} onSecondary={() => setDialog("share")} />
+          <CanvasNavRight
+            people={data.people}
+            secondaryLabel="Share"
+            onSecondary={() => setDialog("share")}
+            extra={
+              collab && (versions.length > 0 || locked) ? (
+                <Button variant="secondary" leadingIcon="history" aria-expanded={historyOpen} onClick={() => setHistoryOpen((o) => !o)}>
+                  History
+                </Button>
+              ) : null
+            }
+            primaryLabel={collab && data.isOwner && !data.boards.length ? null : collab && data.isOwner ? (locked ? "Unlock" : "Lock as direction") : null}
+            primaryIcon={locked ? "unlock" : "lock"}
+            onPrimary={() => setConfirm(locked ? "unlock" : "lock")}
+          />
         )}
       </div>
       <div className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-3">
@@ -355,12 +462,15 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
             </Button>
           </div>
         )}
-        {toast && <Toast message={toast} />}
+        {toast && <Toast message={toast.msg} actionLabel={toast.action?.label} onAction={() => (toast.action?.run(), setToast(null))} />}
         <Toolbar
           active={tool}
           only={shared ? ["hand"] : ["select", "hand", "comment"]}
           onChange={(t) => {
-            if (t === "comment") return showToast("Comments come with teams.");
+            if (t === "comment") {
+              if (!collab) return showToast("Comments come with teams.");
+              setCommentsOpen(true);
+            } else setComposing(null);
             setTool(t);
           }}
         />
@@ -369,6 +479,113 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
         <div className="absolute bottom-6 right-4">
           <Zoom percent={Math.round(view.zoom * 100)} onIn={zoomIn} onOut={zoomOut} />
         </div>
+      )}
+
+      {commentsOpen && collab && (
+        <CommentsPanel
+          comments={comments.comments}
+          names={comments.names}
+          thread={thread}
+          composing={composing}
+          placeOf={placeOf}
+          onOpenThread={(id) => (setThread(id), setComposing(null))}
+          onPost={async (body, imageId, parentId) => {
+            const c = await comments.post(body, imageId, parentId, data.me!.id);
+            setComposing(null);
+            if (c && !parentId) setThread(c.id);
+          }}
+          onResolve={comments.resolve}
+          onClose={() => (setCommentsOpen(false), setComposing(null), setThread(null), setTool("select"))}
+        />
+      )}
+
+      {historyOpen && collab && (
+        <aside
+          aria-label="History"
+          className="absolute right-4 top-[84px] z-30 flex w-[352px] flex-col gap-2 rounded-2xl border border-border-default bg-bg-surface p-4 shadow-float"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <header className="flex items-center justify-between">
+            <h2 className="text-title-17 text-text-primary">History</h2>
+            <button
+              type="button"
+              aria-label="Close history"
+              onClick={() => (setHistoryOpen(false), setViewing(null))}
+              className="text-icon-secondary hover:text-icon-primary"
+            >
+              <Icon name="close" />
+            </button>
+          </header>
+          {[{ id: "current", lockedAt: "", by: "", tiles: doc.tiles } as DirectionVersion, ...versions].map((v) => {
+            const isCurrent = v.id === "current";
+            const on = isCurrent ? !viewing : viewing?.id === v.id;
+            const first = [...v.tiles].sort((a, b) => a.y - b.y || a.x - b.x)[0];
+            const thumb = first ? images.get(first.imageId)?.url : undefined;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setViewing(isCurrent ? null : v)}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl border p-2.5 text-left",
+                  on ? "border-2 border-border-focus bg-bg-subtle" : "border-border-default hover:bg-bg-hover",
+                )}
+              >
+                <span
+                  className="h-10 w-14 shrink-0 rounded-lg bg-bg-subtle bg-cover bg-center"
+                  style={thumb ? { backgroundImage: `url("${thumb}")` } : undefined}
+                />
+                <span className="flex flex-col">
+                  <span className="text-label-13 text-text-primary">
+                    {isCurrent ? "Current" : new Date(v.lockedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                  </span>
+                  <span className="text-caption-12 text-text-tertiary">
+                    {isCurrent ? (locked ? "Locked · the direction" : "Unlocked · editing") : `Locked by ${v.by.split(" ")[0]}`}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </aside>
+      )}
+
+      {confirm && (
+        <Scrim onClose={() => setConfirm(null)}>
+          <Modal
+            title={confirm === "lock" ? "Lock as the chosen direction?" : "Unlock the direction?"}
+            body={
+              confirm === "lock"
+                ? "Everyone in the project sees this bento first. It's saved as a version dated today, and nobody can edit it until an owner unlocks it."
+                : `The ${lockedAt ? fmtDay(lockedAt) : "locked"} version stays in History. The team can edit the project bento again until you lock it.`
+            }
+            secondaryLabel="Cancel"
+            onSecondary={() => setConfirm(null)}
+            primaryLabel={confirm === "lock" ? "Lock direction" : "Unlock"}
+            primaryIcon={confirm === "lock" ? "lock" : "unlock"}
+            onPrimary={async () => {
+              const which = confirm;
+              setConfirm(null);
+              try {
+                if (which === "lock") {
+                  if (!doc.tiles.length) return showToast("Add images to the project bento first.");
+                  clearTimeout(saveTimer.current);
+                  await api.saveBento(doc);
+                  const v = await api.lock?.();
+                  if (v) setVersions((list) => [v, ...list]);
+                  setLockedState(true);
+                  setViewing(null);
+                } else {
+                  await api.unlock?.();
+                  setLockedState(false);
+                }
+              } catch {
+                showToast(which === "lock" ? "Couldn't lock the direction. Only owners can." : "Couldn't unlock. Only owners can.");
+              }
+            }}
+            onClose={() => setConfirm(null)}
+          />
+        </Scrim>
       )}
 
       {replacing && (

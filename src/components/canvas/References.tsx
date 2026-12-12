@@ -3,6 +3,7 @@
 import { cn } from "@/lib/cn";
 import { Icon } from "../icon/Icon";
 import { Button } from "../ui/Button";
+import { CommentPin } from "../ui/display";
 import { Illustration } from "../illustration/Illustration";
 import type { CanvasImage } from "./types";
 
@@ -39,7 +40,14 @@ export function References({
   onBrowse,
   onOpen,
   onRetry,
+  pins,
+  commentMode,
+  onComment,
 }: {
+  /** 17: open comment counts per reference, and the comment tool. */
+  pins?: Map<string, number>;
+  commentMode?: boolean;
+  onComment?: (id: string) => void;
   images: CanvasImage[];
   inBento: Set<string>;
   selected: Set<string>;
@@ -113,10 +121,11 @@ export function References({
                   e.dataTransfer.setData("application/x-depod-images", JSON.stringify(ids));
                   e.dataTransfer.effectAllowed = "copy";
                 }}
-                onClick={() => canEdit && !img.status && onToggle(img.id)}
+                onClick={() => (commentMode ? onComment?.(img.id) : canEdit && !img.status && onToggle(img.id))}
                 onDoubleClick={() => !img.status && onOpen(img.id)}
                 className={cn(
-                  "group absolute cursor-pointer overflow-hidden rounded-xl bg-bg-subtle",
+                  "group absolute overflow-hidden rounded-xl bg-bg-subtle",
+                  commentMode ? "cursor-copy" : "cursor-pointer",
                   isSel && "outline-2 outline-offset-0 outline-border-focus",
                 )}
                 style={{ left, top, width, height: h }}
@@ -128,7 +137,12 @@ export function References({
                     <div className="h-full w-1/2 animate-pulse rounded-full bg-action-primary" />
                   </div>
                 )}
-                {canEdit && !img.status && (
+                {!!pins?.get(img.id) && (
+                  <span className="absolute bottom-2 left-2">
+                    <CommentPin count={pins.get(img.id)!} />
+                  </span>
+                )}
+                {canEdit && !commentMode && !img.status && (
                   <span
                     className={cn(
                       "absolute left-2 top-2 size-[18px] items-center justify-center rounded-[5px] bg-action-primary text-action-on-primary",

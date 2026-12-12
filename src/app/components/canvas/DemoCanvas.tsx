@@ -27,10 +27,13 @@ const projectApi: ProjectApi = {
   saveBento: async () => {},
   share: { setEnabled: async (on) => ({ enabled: on, url: on ? "https://depod.app/s/demo" : null }) },
   createMoodboard: async () => {},
+  lock: async () => ({ id: `v${Date.now()}`, lockedAt: new Date().toISOString(), by: "Michael", tiles: [] }),
+  unlock: async () => {},
+  react: async () => {},
 };
 
 /* Project canvas (05): four moodboards with their bentos, and a project bento built from three of them. */
-function DemoProject({ empty, shared }: { empty: boolean; shared: boolean }) {
+function DemoProject({ empty, shared, locked }: { empty: boolean; shared: boolean; locked?: boolean }) {
   const names = ["Warm and editorial", "Bold and graphic", "Quiet minimal", "Photography"];
   const boards = empty
     ? []
@@ -52,13 +55,33 @@ function DemoProject({ empty, shared }: { empty: boolean; shared: boolean }) {
         canEdit: !shared,
         people: [{ initials: "AO", name: "Ada" }, { initials: "TB", name: "Tunde" }, { initials: "MA", name: "Michael" }],
         share: { enabled: false, url: null },
+        collab: !shared,
+        me: { id: "me", name: "Michael Asere" },
+        isOwner: true,
+        locked,
+        names: { a: "Ada Obi", t: "Tunde Bello", k: "Kemi Ade", me: "Michael Asere", s: "Sam Lee", d: "Dayo" },
+        reactions: boards.length
+          ? [
+              ...["a", "t", "k", "s"].map((u) => ({ boardId: boards[0].id, emoji: "smile", userId: u })),
+              ...["a", "t"].map((u) => ({ boardId: boards[0].id, emoji: "sparkle", userId: u })),
+              { boardId: boards[1].id, emoji: "smile", userId: "a" },
+              ...["a", "t", "k", "s", "d", "me"].map((u) => ({ boardId: boards[2].id, emoji: "smile", userId: u })),
+              ...["a", "t", "k"].map((u) => ({ boardId: boards[2].id, emoji: "check", userId: u })),
+              ...["a", "t"].map((u) => ({ boardId: boards[3].id, emoji: "eye", userId: u })),
+            ]
+          : [],
+        versions: locked ? [{ id: "v1", lockedAt: "2026-11-26T10:00:00Z", by: "Michael", tiles }] : [],
       }}
     />
   );
 }
 
-export function DemoCanvas({ state }: { state: "filled" | "empty" | "references" | "project" | "project-empty" | "project-shared" | "shared" }) {
-  if (state.startsWith("project")) return <DemoProject empty={state === "project-empty"} shared={state === "project-shared"} />;
+export function DemoCanvas({
+  state,
+}: {
+  state: "filled" | "empty" | "references" | "project" | "project-empty" | "project-shared" | "project-locked" | "shared";
+}) {
+  if (state.startsWith("project")) return <DemoProject empty={state === "project-empty"} shared={state === "project-shared"} locked={state === "project-locked"} />;
   const shared = state === "shared";
   if (shared) state = "filled";
   const images = state === "empty" ? [] : sample(12);
@@ -80,6 +103,8 @@ export function DemoCanvas({ state }: { state: "filled" | "empty" | "references"
         plan: "free",
         imageLimit: 50,
         markLocked: true,
+        collab: !shared,
+        me: { id: "me", name: "Michael Asere" },
         people: [{ initials: "AO", name: "Ada" }, { initials: "TB", name: "Tunde" }, { initials: "MA", name: "Michael" }],
       }}
     />

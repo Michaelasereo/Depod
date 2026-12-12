@@ -41,10 +41,10 @@ async function Load({ params }: { params: PageProps<"/m/[id]">["params"] }) {
   const [{ data: project }, { data: images }, { data: bento }, { data: me }, { data: members }, { data: ws }] = await Promise.all([
     mb.project_id ? supabase.from("projects").select("name").eq("id", mb.project_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("images").select("id, file_path, width, height, hash, name, added_by, created_at").eq("moodboard_id", id).order("created_at"),
-    supabase.from("bentos").select("layout").eq("moodboard_id", id).maybeSingle(),
+    supabase.from("bentos").select("id, layout").eq("moodboard_id", id).maybeSingle(),
     supabase.from("members").select("role").eq("workspace_id", mb.workspace_id).eq("user_id", user.id).maybeSingle(),
     supabase.from("members").select("user_id").eq("workspace_id", mb.workspace_id).limit(3),
-    supabase.from("workspaces").select("plan").eq("id", mb.workspace_id).maybeSingle(),
+    supabase.from("workspaces").select("plan, kind").eq("id", mb.workspace_id).maybeSingle(),
   ]);
   const plan: Plan = ws?.plan && ws.plan in LIMITS ? (ws.plan as Plan) : "free";
 
@@ -84,6 +84,9 @@ async function Load({ params }: { params: PageProps<"/m/[id]">["params"] }) {
         plan,
         imageLimit: LIMITS[plan].images,
         markLocked: LIMITS[plan].mark,
+        bentoId: bento?.id,
+        me: { id: user.id, name: userName },
+        collab: ws?.kind === "team",
         people: (members ?? []).map((m) => ({ initials: initialsOf(nameOf(m.user_id)), name: nameOf(m.user_id) })),
       }}
     />
