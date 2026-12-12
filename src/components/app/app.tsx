@@ -25,10 +25,16 @@ export function TopNav({
   current,
   workspace,
   initials,
+  switcher,
+  bell,
 }: {
   current?: "home" | "projects" | "shared";
   workspace: string;
   initials: string;
+  /** The workspace switcher (50); without it the button is static (Showcase). */
+  switcher?: React.ReactNode;
+  /** Notifications (26); without it the bell is static. */
+  bell?: React.ReactNode;
 }) {
   return (
     <header className="flex h-16 items-center justify-between border-b border-border-default bg-bg-surface px-8">
@@ -43,8 +49,8 @@ export function TopNav({
         </nav>
       </div>
       <div className="flex items-center gap-2.5">
-        <IconButton icon="bell" label="Notifications" />
-        <Button variant="secondary" trailingIcon="chevron-down">{workspace}</Button>
+        {bell ?? <IconButton icon="bell" label="Notifications" />}
+        {switcher ?? <Button variant="secondary" trailingIcon="chevron-down">{workspace}</Button>}
         <Avatar initials={initials} size={32} />
       </div>
     </header>

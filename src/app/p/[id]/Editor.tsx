@@ -13,14 +13,14 @@ export function ProjectEditor({ data }: { data: ProjectData }) {
   const api = useMemo<ProjectApi>(
     () => ({
       saveBento: (doc) => saveProjectBento(data.id, doc),
-      share: { setEnabled: (on) => setShareLink("project", data.id, on) },
+      share: { setEnabled: (on) => setShareLink("project", data.id, on), workspaceId: data.workspaceId },
       createMoodboard: async (name) => {
         const r = await createMoodboard(name, data.id);
         if (!r.ok) return r.error === "limit" ? "The Free plan holds 3 moodboards. Delete one or upgrade to add another." : "We couldn't create the moodboard. Try again.";
         router.push(`/m/${r.id}`);
       },
     }),
-    [data.id, router],
+    [data.id, data.workspaceId, router],
   );
   return <ProjectCanvas data={data} api={api} />;
 }

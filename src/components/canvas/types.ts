@@ -52,6 +52,7 @@ export type ProjectBoard = { id: string; name: string; tiles: import("@/lib/bent
 
 export type ProjectData = {
   id: string;
+  workspaceId?: string;
   name: string;
   boards: ProjectBoard[];
   doc: BentoDoc;
@@ -69,4 +70,4 @@ export type ProjectApi = {
 
 /** 16, link section: one share link per moodboard or project. */
 export type ShareState = { enabled: boolean; url: string | null };
-export type ShareApi = { setEnabled(on: boolean): Promise<ShareState> };
+export type ShareApi = { setEnabled(on: boolean): Promise<ShareState>; /** People section (16); without it, link only. */ workspaceId?: string };

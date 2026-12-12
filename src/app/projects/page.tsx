@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
-import { currentWorkspace, displayName, initialsOf } from "@/lib/data/workspace";
+import { currentWorkspace } from "@/lib/data/workspace";
 import { parseDoc } from "@/lib/bento/doc";
-import { TopNav } from "@/components/app/app";
+import { AppHeader } from "@/components/app/AppHeader";
 import { ProjectsClient, type ProjectRow } from "./ProjectsClient";
 
 export const metadata: Metadata = { title: "Projects · Depod" };
@@ -27,8 +27,7 @@ async function Content() {
   const ws = await currentWorkspace(supabase, user.id);
   if (!ws) redirect("/settings/security");
 
-  const [{ data: profile }, { data: projects }, { data: boards }, { data: role }] = await Promise.all([
-    supabase.from("profiles").select("name").eq("user_id", user.id).maybeSingle(),
+  const [{ data: projects }, { data: boards }, { data: role }] = await Promise.all([
     supabase.from("projects").select("id, name, updated_at").eq("workspace_id", ws.id),
     supabase.from("moodboards").select("id, project_id, updated_at").eq("workspace_id", ws.id).not("project_id", "is", null),
     supabase.from("members").select("role").eq("workspace_id", ws.id).eq("user_id", user.id).maybeSingle(),
@@ -72,10 +71,9 @@ async function Content() {
   });
   rows.sort((a, b) => b.editedAt.localeCompare(a.editedAt));
 
-  const name = displayName(profile?.name, user.email);
   return (
     <>
-      <TopNav current="projects" workspace={ws.name === "Personal" ? `${name.split(" ")[0]} (personal)` : ws.name} initials={initialsOf(name)} />
+      <AppHeader supabase={supabase} user={user} current="projects" workspaceId={ws.id} />
       <ProjectsClient projects={rows} isOwner={role?.role === "owner"} canEdit={role?.role === "owner" || role?.role === "editor"} />
     </>
   );

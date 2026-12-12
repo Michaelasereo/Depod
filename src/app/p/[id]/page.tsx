@@ -63,6 +63,7 @@ async function Load({ params }: { params: PageProps<"/p/[id]">["params"] }) {
     <ProjectEditor
       data={{
         id: project.id,
+        workspaceId: project.workspace_id,
         name: project.name,
         boards: cards,
         doc: parseDoc(bento?.layout),

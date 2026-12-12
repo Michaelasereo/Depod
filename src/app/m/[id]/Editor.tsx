@@ -27,7 +27,7 @@ export function Editor({ data, workspaceId, userName }: { data: MoodboardData; w
         if (!saved.ok) throw new PlanLimitError();
         return { id: saved.id, url: saved.url, width: f.width, height: f.height, name: f.name, hash: f.hash, addedBy: userName, addedAt: saved.addedAt };
       },
-      share: { setEnabled: (on) => setShareLink("moodboard", data.id, on) },
+      share: { setEnabled: (on) => setShareLink("moodboard", data.id, on), workspaceId },
       deleteMoodboard: async (typed) => {
         const r = await deleteMoodboard(data.id, typed);
         if (!r.ok) return r.error === "name" ? "That name doesn't match." : "Couldn't delete. Try again.";
