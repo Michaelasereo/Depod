@@ -62,10 +62,16 @@ export function NotificationsBell({ userId, initialUnread }: { userId: string; i
     <div ref={ref} className="relative">
       <span className="relative inline-flex">
         <IconButton icon="bell" label={unread ? `Notifications, ${unread} unread` : "Notifications"} aria-expanded={open} onClick={() => setOpen((o) => !o)} />
-        {unread > 0 && <span aria-hidden className="pointer-events-none absolute right-1.5 top-1.5 size-2 rounded-full bg-action-danger ring-2 ring-bg-surface" />}
+        {unread > 0 && (
+          <span aria-hidden className="pointer-events-none absolute right-1.5 top-1.5 size-2 rounded-full bg-action-danger ring-2 ring-bg-surface" />
+        )}
       </span>
       {open && (
-        <div role="dialog" aria-label="Notifications" className="absolute right-0 top-[44px] z-40 flex w-[380px] flex-col rounded-[14px] border border-border-default bg-bg-surface-raised p-1.5 shadow-float">
+        <div
+          role="dialog"
+          aria-label="Notifications"
+          className="absolute right-0 top-[44px] z-40 flex w-[380px] flex-col rounded-[14px] border border-border-default bg-bg-surface-raised p-1.5 shadow-float"
+        >
           <header className="flex items-center justify-between px-2.5 py-2">
             <span className="text-label-13 text-text-primary">Notifications</span>
             {unread > 0 && (

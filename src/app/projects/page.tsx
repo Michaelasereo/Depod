@@ -1,3 +1,4 @@
+import { HomeSkeleton } from "@/components/app/skeletons";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Projects · Depod" };
 export default function ProjectsPage() {
   return (
     <div className="min-h-screen bg-bg-canvas">
-      <Suspense fallback={<div className="h-16 border-b border-border-default bg-bg-surface" />}>
+      <Suspense fallback={<HomeSkeleton />}>
         <Content />
       </Suspense>
     </div>

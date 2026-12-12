@@ -1,3 +1,4 @@
+import { CanvasSkeleton } from "@/components/app/skeletons";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -23,7 +24,7 @@ const initialsOf = (name: string) =>
 /* Figma 4 · Moodboard editor. */
 export default function MoodboardPage({ params }: PageProps<"/m/[id]">) {
   return (
-    <Suspense fallback={<div className="fixed inset-0 bg-bg-canvas" />}>
+    <Suspense fallback={<CanvasSkeleton />}>
       <Load params={params} />
     </Suspense>
   );

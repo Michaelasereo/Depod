@@ -10,18 +10,45 @@ import { Wordmark } from "../brand/Logo";
 
 /* Marketing site components, light only (Figma section "Marketing site" in Components). */
 
-/* Figma: Site nav. */
+/* Figma: Site nav. On phones (M2) the links fold into a menu. */
 export function SiteNav() {
+  const [open, setOpen] = useState(false);
   return (
-    <header className="flex h-[72px] items-center justify-between bg-bg-surface px-12">
+    <header className="relative z-20 flex h-[72px] items-center justify-between bg-bg-surface px-5 md:px-12">
       <Link href="/" aria-label="Depod home">
         <Wordmark className="text-text-primary" />
       </Link>
-      <nav className="flex items-center gap-1">
-        <LinkButton href="/pricing" variant="ghost">Pricing</LinkButton>
-        <LinkButton href="/sign-in" variant="ghost">Sign in</LinkButton>
+      <nav className="hidden items-center gap-1 md:flex">
+        <LinkButton href="/pricing" variant="ghost">
+          Pricing
+        </LinkButton>
+        <LinkButton href="/sign-in" variant="ghost">
+          Sign in
+        </LinkButton>
         <LinkButton href="/try">Get started</LinkButton>
       </nav>
+      <button
+        type="button"
+        aria-label="Menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="inline-flex size-8 items-center justify-center rounded-lg bg-action-primary text-action-on-primary md:hidden"
+      >
+        <Icon name={open ? "close" : "menu"} size={16} />
+      </button>
+      {open && (
+        <nav className="absolute inset-x-0 top-[72px] flex flex-col gap-1 border-b border-border-default bg-bg-surface p-4 md:hidden">
+          <LinkButton href="/pricing" variant="ghost" fullWidth>
+            Pricing
+          </LinkButton>
+          <LinkButton href="/sign-in" variant="ghost" fullWidth>
+            Sign in
+          </LinkButton>
+          <LinkButton href="/try" fullWidth>
+            Get started
+          </LinkButton>
+        </nav>
+      )}
     </header>
   );
 }
@@ -29,14 +56,40 @@ export function SiteNav() {
 /* Figma: Site footer — image bento, wordmark and credit, link columns. */
 // Tile rectangles from Figma (x, y, w, h inside a 1176×240 area).
 const footerTiles: Array<[number, number, number, number]> = [
-  [0, 0, 300, 240], [308, 0, 180, 116], [308, 124, 180, 116], [496, 0, 220, 240],
-  [724, 0, 150, 116], [882, 0, 294, 116], [724, 124, 260, 116], [992, 124, 184, 116],
+  [0, 0, 300, 240],
+  [308, 0, 180, 116],
+  [308, 124, 180, 116],
+  [496, 0, 220, 240],
+  [724, 0, 150, 116],
+  [882, 0, 294, 116],
+  [724, 124, 260, 116],
+  [992, 124, 184, 116],
 ];
 const footerColours = ["#2F4A3A", "#D8B44A", "#E07A5F", "#F2EAD3", "#2F4A3A", "#D8B44A", "#E07A5F", "#F2EAD3"];
 const columns: Array<[string, Array<[string, string]>]> = [
-  ["Product", [["Pricing", "/pricing"], ["Enterprise", "/enterprise"], ["Sign in", "/sign-in"]]],
-  ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"], ["Takedown request", "/terms#takedown"]]],
-  ["Help", [["Support", "/support"], ["Contact form", "/enterprise"]]],
+  [
+    "Product",
+    [
+      ["Pricing", "/pricing"],
+      ["Enterprise", "/enterprise"],
+      ["Sign in", "/sign-in"],
+    ],
+  ],
+  [
+    "Legal",
+    [
+      ["Privacy", "/privacy"],
+      ["Terms", "/terms"],
+      ["Takedown request", "/terms#takedown"],
+    ],
+  ],
+  [
+    "Help",
+    [
+      ["Support", "/privacy#contact"],
+      ["Contact form", "/enterprise"],
+    ],
+  ],
 ];
 export function SiteFooter({ images, credit = "Made in Lagos by Michael Asere · © 2026" }: { images?: string[]; credit?: string }) {
   return (

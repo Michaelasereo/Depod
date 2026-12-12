@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import { themeScript } from "@/lib/theme";
+import { OfflineNotice } from "@/components/app/OfflineNotice";
+import { Analytics } from "@/components/app/Analytics";
 
 export const metadata: Metadata = {
   title: "Depod",
@@ -14,7 +17,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        <OfflineNotice />
+        <Suspense fallback={null}>
+          <Analytics />
+        </Suspense>
+      </body>
     </html>
   );
 }

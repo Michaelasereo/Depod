@@ -15,6 +15,13 @@ export async function origin() {
 
 /** The live (not revoked) link for a moodboard or project, if any. */
 export async function shareState(supabase: SupabaseClient, kind: ShareKind, id: string) {
-  const { data } = await supabase.from("share_links").select("token").eq(shareCol(kind), id).eq("revoked", false).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data } = await supabase
+    .from("share_links")
+    .select("token")
+    .eq(shareCol(kind), id)
+    .eq("revoked", false)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   return { enabled: !!data, url: data ? `${await origin()}/s/${data.token}` : null };
 }

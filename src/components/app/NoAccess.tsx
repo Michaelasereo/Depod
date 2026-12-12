@@ -19,7 +19,11 @@ export function NoAccess({ email, link }: { email?: string; link?: boolean }) {
         <EmptyState
           illustration={link ? "link-broken" : "no-access"}
           title={link ? "This link doesn't work" : "You don't have access"}
-          body={link ? "It was turned off, or it was copied wrong. Ask the person who shared it for a new link." : "This is private to its workspace. Ask the owner to let you in."}
+          body={
+            link
+              ? "It was turned off, or it was copied wrong. Ask the person who shared it for a new link."
+              : "This is private to its workspace. Ask the owner to let you in."
+          }
         />
         {email && (
           <form action={signOut} className="text-caption-12 text-text-tertiary">

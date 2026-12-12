@@ -30,7 +30,9 @@ export const WS_COOKIE = "depod_ws";
 export async function listWorkspaces(supabase: SupabaseClient, userId: string): Promise<Workspace[]> {
   const { data } = await supabase
     .from("members")
-    .select("role, workspaces!inner(id, name, kind, plan, seat_limit, trial_ends_at, logo_path, billing_status, billing_interval, renews_at, grace_until, cancel_at_period_end, card_brand, card_last4, card_exp, created_at)")
+    .select(
+      "role, workspaces!inner(id, name, kind, plan, seat_limit, trial_ends_at, logo_path, billing_status, billing_interval, renews_at, grace_until, cancel_at_period_end, card_brand, card_last4, card_exp, created_at)",
+    )
     .eq("user_id", userId);
   type Row = { role: Role; workspaces: Omit<Workspace, "role"> & { created_at: string } };
   return ((data ?? []) as unknown as Row[])
@@ -46,7 +48,13 @@ export async function currentWorkspace(supabase: SupabaseClient, userId: string)
 }
 
 export const displayName = (name: string | null | undefined, email: string | null | undefined) =>
-  (name && name.trim()) || (email ? email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "there");
+  (name && name.trim()) ||
+  (email
+    ? email
+        .split("@")[0]
+        .replace(/[._-]+/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+    : "there");
 
 export { initialsOf } from "../format";
 
@@ -71,6 +79,7 @@ export function noticeFor(w: Workspace, label: string) {
   if (w.billing_status === "past_due") return { kind: "grace" as const, by: shortDate(w.grace_until) };
   if (w.kind === "team" && w.plan === "team" && w.billing_status === "none" && w.trial_ends_at && new Date(w.trial_ends_at) > new Date())
     return { kind: "trial" as const, days: daysLeft(w.trial_ends_at) };
-  if (w.kind === "team" && w.plan === "free" && w.trial_ends_at && new Date(w.trial_ends_at) <= new Date()) return { kind: "trial_ended" as const, workspace: label };
+  if (w.kind === "team" && w.plan === "free" && w.trial_ends_at && new Date(w.trial_ends_at) <= new Date())
+    return { kind: "trial_ended" as const, workspace: label };
   return null;
 }

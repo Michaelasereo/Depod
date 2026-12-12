@@ -60,6 +60,12 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
   const [dropCount, setDropCount] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<"export" | "delete" | "limit" | "share" | null>(null);
+  // ?export=1 (from the try-before-signup save) opens Export once the board is here.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("export") !== "1" || !data.doc.tiles.length) return;
+    const t = setTimeout(() => setDialog("export"));
+    return () => clearTimeout(t);
+  }, [data.doc.tiles.length]);
   const [share, setShare] = useState(data.share);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [thread, setThread] = useState<string | null>(null);

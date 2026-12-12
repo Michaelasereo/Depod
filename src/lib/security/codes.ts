@@ -91,11 +91,7 @@ export async function newRecoveryCodes(userId: string): Promise<string[]> {
 }
 
 export async function recoveryCodesLeft(userId: string): Promise<number> {
-  const { count } = await supabaseAdmin()
-    .from("recovery_codes")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .is("used_at", null);
+  const { count } = await supabaseAdmin().from("recovery_codes").select("id", { count: "exact", head: true }).eq("user_id", userId).is("used_at", null);
   return count ?? 0;
 }
 

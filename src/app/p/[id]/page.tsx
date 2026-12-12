@@ -1,3 +1,4 @@
+import { CanvasSkeleton } from "@/components/app/skeletons";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Project · Depod" };
 /* Figma 05 Project canvas, 23 empty. */
 export default function ProjectPage({ params }: PageProps<"/p/[id]">) {
   return (
-    <Suspense fallback={<div className="fixed inset-0 bg-bg-canvas" />}>
+    <Suspense fallback={<CanvasSkeleton />}>
       <Load params={params} />
     </Suspense>
   );

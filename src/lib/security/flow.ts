@@ -50,10 +50,19 @@ export async function deviceSession(userId: string) {
     .is("revoked_at", null)
     .maybeSingle();
   if (existing) {
-    const { data } = await db.from("sessions").update({ ...details, last_seen_at: new Date().toISOString() }).eq("id", existing.id).select("*").single();
+    const { data } = await db
+      .from("sessions")
+      .update({ ...details, last_seen_at: new Date().toISOString() })
+      .eq("id", existing.id)
+      .select("*")
+      .single();
     return data!;
   }
-  const { data } = await db.from("sessions").insert({ user_id: userId, device_token_hash: tokenHash, ...details }).select("*").single();
+  const { data } = await db
+    .from("sessions")
+    .insert({ user_id: userId, device_token_hash: tokenHash, ...details })
+    .select("*")
+    .single();
   return data!;
 }
 

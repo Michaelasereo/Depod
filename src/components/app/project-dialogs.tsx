@@ -21,7 +21,14 @@ export function NewProjectDialog({ onCreate, onClose }: { onCreate: (name: strin
           });
         }}
       >
-        <Modal title="New project" secondaryLabel="Cancel" onSecondary={onClose} primaryLabel={pending ? "Creating…" : "Create project"} primaryType="submit" onClose={onClose}>
+        <Modal
+          title="New project"
+          secondaryLabel="Cancel"
+          onSecondary={onClose}
+          primaryLabel={pending ? "Creating…" : "Create project"}
+          primaryType="submit"
+          onClose={onClose}
+        >
           <label className="flex flex-col gap-2">
             <span className="text-label-13 text-text-primary">Name</span>
             <Input name="name" placeholder="Spring launch" autoFocus maxLength={120} />
