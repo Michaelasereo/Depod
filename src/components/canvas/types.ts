@@ -31,6 +31,10 @@ export type MoodboardData = {
   markLocked: boolean;
   /** 16: the share link. The demo has none. */
   share?: ShareState;
+  /** Team workspaces: comments (17) and live editing (42). */
+  bentoId?: string;
+  me?: { id: string; name: string };
+  collab?: boolean;
 };
 
 /** Where the canvas saves. The real one writes to Supabase; the demo keeps everything in memory. */
@@ -50,9 +54,22 @@ export class PlanLimitError extends Error {}
 /** A moodboard as a card on the project canvas (05): its bento, and the images it holds. */
 export type ProjectBoard = { id: string; name: string; tiles: import("@/lib/bento/layout").Tile[]; images: CanvasImage[] };
 
+/** 45b: a locked direction, kept as it was when it was locked. */
+export type DirectionVersion = { id: string; lockedAt: string; by: string; tiles: import("@/lib/bento/layout").Tile[] };
+export type ReactionRow = { boardId: string; emoji: string; userId: string };
+
 export type ProjectData = {
   id: string;
   workspaceId?: string;
+  /** Team workspaces: comments, reactions, live, Lock as direction. */
+  bentoId?: string;
+  me?: { id: string; name: string };
+  collab?: boolean;
+  isOwner?: boolean;
+  locked?: boolean;
+  versions?: DirectionVersion[];
+  reactions?: ReactionRow[];
+  names?: Record<string, string>;
   name: string;
   boards: ProjectBoard[];
   doc: BentoDoc;
@@ -64,6 +81,11 @@ export type ProjectData = {
 /** The project canvas saves only its bento; moodboards are edited on their own canvas. */
 export type ProjectApi = {
   saveBento(doc: BentoDoc): Promise<void>;
+  /** 44a / 45a: owners only. */
+  lock?(): Promise<DirectionVersion | void>;
+  unlock?(): Promise<void>;
+  /** 43b: toggle my reaction on a moodboard card. */
+  react?(boardId: string, emoji: string, on: boolean): Promise<void>;
   createMoodboard?(name: string): Promise<string | void>;
   share: ShareApi;
 };

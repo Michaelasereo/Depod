@@ -6,13 +6,25 @@ import { ProjectCanvas } from "@/components/canvas/ProjectCanvas";
 import type { ProjectApi, ProjectData } from "@/components/canvas/types";
 import { createMoodboard } from "@/app/home/actions";
 import { setShareLink } from "@/app/share/actions";
-import { saveProjectBento } from "./actions";
+import { supabaseBrowser } from "@/lib/supabase/browser";
+import { lockDirection, saveProjectBento, unlockDirection } from "./actions";
 
 export function ProjectEditor({ data }: { data: ProjectData }) {
   const router = useRouter();
   const api = useMemo<ProjectApi>(
     () => ({
       saveBento: (doc) => saveProjectBento(data.id, doc),
+      lock: data.isOwner ? () => lockDirection(data.id) : undefined,
+      unlock: data.isOwner ? () => unlockDirection(data.id) : undefined,
+      react: data.me
+        ? async (boardId, emoji, on) => {
+            const sb = supabaseBrowser();
+            const { error } = on
+              ? await sb.from("reactions").insert({ moodboard_id: boardId, user_id: data.me!.id, emoji })
+              : await sb.from("reactions").delete().eq("moodboard_id", boardId).eq("user_id", data.me!.id).eq("emoji", emoji);
+            if (error) throw error;
+          }
+        : undefined,
       share: { setEnabled: (on) => setShareLink("project", data.id, on), workspaceId: data.workspaceId },
       createMoodboard: async (name) => {
         const r = await createMoodboard(name, data.id);
@@ -20,7 +32,7 @@ export function ProjectEditor({ data }: { data: ProjectData }) {
         router.push(`/m/${r.id}`);
       },
     }),
-    [data.id, data.workspaceId, router],
+    [data.id, data.workspaceId, data.isOwner, data.me, router],
   );
   return <ProjectCanvas data={data} api={api} />;
 }

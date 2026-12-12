@@ -108,7 +108,10 @@ export function CanvasNavRight({
   primaryIcon = "download",
   onSecondary,
   onPrimary,
+  extra,
 }: {
+  /** Between Share and the primary action: History (45b). */
+  extra?: React.ReactNode;
   primaryIcon?: IconName;
   people: Array<{ initials: string; name: string }>;
   secondaryLabel?: string;
@@ -127,6 +130,7 @@ export function CanvasNavRight({
       <Button variant="secondary" onClick={onSecondary}>
         {secondaryLabel}
       </Button>
+      {extra}
       {primaryLabel && (
         <Button leadingIcon={primaryIcon} onClick={onPrimary}>
           {primaryLabel}
