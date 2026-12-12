@@ -1,11 +1,11 @@
 "use client";
 
-import { bentoHeight, tileRect, type Tile } from "./layout";
+import { bentoHeight, tileRect, type Tile, cropBox } from "./layout";
 
 /*
  * PNG export of the bento (Figma 15, 41a, 41b).
  * Sizes follow the Figma dialog: "1x" is twice the on-screen bento (1456 px wide), "2x" is four times (2912 px).
- * Images are drawn with object-fit: cover, like the tiles. Free plans always get the "Made with Depod" mark.
+ * Images fill their tiles and follow each tile's crop, like the canvas. Free plans always get the "Made with Depod" mark.
  */
 const BENTO_W = 728;
 const PAD = 12;
@@ -81,11 +81,9 @@ export async function renderBento(tiles: Tile[], loaded: Map<string, HTMLImageEl
     ctx.fillStyle = "#f2f2f2";
     ctx.fillRect(x, y, r.width, r.height);
     if (img) {
-      // object-fit: cover
-      const s = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
-      const w = img.naturalWidth * s;
-      const h = img.naturalHeight * s;
-      ctx.drawImage(img, x + (r.width - w) / 2, y + (r.height - h) / 2, w, h);
+      // Fills the tile like on the canvas, with the tile's crop (20g).
+      const b = cropBox(r, { width: img.naturalWidth, height: img.naturalHeight }, t.crop);
+      ctx.drawImage(img, x + b.left, y + b.top, b.width, b.height);
     }
     ctx.restore();
   }

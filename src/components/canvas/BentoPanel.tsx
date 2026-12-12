@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { bentoHeight, tileRect, type StarterLayout, type Tile } from "@/lib/bento/layout";
+import { bentoHeight, tileRect, type Crop, type StarterLayout, type Tile } from "@/lib/bento/layout";
 import { STARTERS } from "@/lib/bento/doc";
 import { Icon } from "../icon/Icon";
 import { Button, IconButton } from "../ui/Button";
 import { Badge, CommentPin } from "../ui/display";
 import { Menu, MenuDivider, MenuItem } from "../ui/overlays";
+import { CropTile, TileImage } from "./CropTile";
 import { Illustration } from "../illustration/Illustration";
 import type { CanvasImage } from "./types";
 
@@ -147,11 +148,14 @@ function TileView({
   onLock,
   onMenu,
   onOpen,
+  onCrop,
   pin,
   commentMode,
   onComment,
   editingBy,
 }: {
+  /** 20g: double-click starts cropping when the tile can be edited. */
+  onCrop?: () => void;
   tile: Tile;
   img?: CanvasImage;
   rect: { left: number; top: number; width: number; height: number };
@@ -178,14 +182,11 @@ function TileView({
         editingBy && "outline-2 outline-offset-0 outline-border-focus",
       )}
       style={rect}
-      onDoubleClick={onOpen}
+      onDoubleClick={canEdit && onCrop && !missing ? onCrop : onOpen}
       onClick={commentMode ? onComment : undefined}
     >
       <div className="absolute inset-0 overflow-hidden rounded-xl">
-        {img && !missing && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={img.url} alt={img.name} draggable={false} className="size-full object-cover" onError={() => setBroken(img.url)} />
-        )}
+        {img && !missing && <TileImage img={img} rect={rect} crop={tile.crop} onError={() => setBroken(img.url)} />}
       </div>
       {editingBy && (
         <span className="absolute -top-2.5 left-2 z-10">
@@ -238,6 +239,7 @@ export function BentoPanel({
   onRemove,
   onReplace,
   onOpen,
+  onCrop,
   onDropImages,
   onAddAll,
   hasReferences,
@@ -279,6 +281,8 @@ export function BentoPanel({
   onRemove: (imageId: string) => void;
   onReplace: (imageId: string) => void;
   onOpen: (imageId: string) => void;
+  /** 20g: save a tile's crop (null = back to centred). Without it tiles can't be cropped. */
+  onCrop?: (imageId: string, crop: Crop | null) => void;
   onDropImages: (ids: string[]) => void;
   onAddAll: () => void;
   hasReferences: boolean;
@@ -296,6 +300,7 @@ export function BentoPanel({
   const [changing, setChanging] = useState(false);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [over, setOver] = useState(false);
+  const [cropping, setCropping] = useState<string | null>(null);
   const settingsRef = useClickAway(settings, () => setSettings(false));
   const menuRef = useClickAway(!!menu, () => setMenu(null));
   const frameRef = useRef<HTMLDivElement>(null);
@@ -421,6 +426,7 @@ export function BentoPanel({
                 editingBy={editing?.get(t.imageId)}
                 onLock={() => onLock(t.imageId, !t.locked)}
                 onOpen={() => onOpen(t.imageId)}
+                onCrop={onCrop ? () => setCropping(t.imageId) : undefined}
                 onMenu={(r) => {
                   const f = frameRef.current!.getBoundingClientRect();
                   const scale = f.width / width;
@@ -432,6 +438,23 @@ export function BentoPanel({
                 }}
               />
             ))}
+            {cropping && onCrop && canEdit && images.get(cropping) && tiles.some((t) => t.imageId === cropping) && (
+              <CropTile
+                key={cropping}
+                img={images.get(cropping)!}
+                rect={tileRect(
+                  tiles.find((t) => t.imageId === cropping)!,
+                  { width: inner, gap: GAP, rowHeight: rowH },
+                )}
+                initial={tiles.find((t) => t.imageId === cropping)!.crop}
+                scale={() => (frameRef.current ? frameRef.current.getBoundingClientRect().width / width : 1)}
+                onCancel={() => setCropping(null)}
+                onDone={(c) => {
+                  onCrop(cropping, c);
+                  setCropping(null);
+                }}
+              />
+            )}
           </div>
         )}
 
@@ -441,6 +464,11 @@ export function BentoPanel({
               {onComment && (
                 <MenuItem icon="comment" onSelect={() => (setMenu(null), onComment(menu.id))}>
                   Comment
+                </MenuItem>
+              )}
+              {onCrop && (
+                <MenuItem icon="crop" onSelect={() => (setMenu(null), setCropping(menu.id))}>
+                  Crop
                 </MenuItem>
               )}
               <MenuItem icon="image" onSelect={() => (setMenu(null), onReplace(menu.id))}>

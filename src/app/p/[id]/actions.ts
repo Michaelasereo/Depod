@@ -1,5 +1,7 @@
 "use server";
 
+import { cleanCrop } from "@/lib/bento/layout";
+
 import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
 import { parseDoc, type BentoDoc } from "@/lib/bento/doc";
@@ -23,6 +25,7 @@ export async function saveProjectBento(projectId: string, doc: BentoDoc) {
       w: Math.min(4, Math.max(1, Math.floor(t.w))),
       h: Math.min(8, Math.max(1, Math.floor(t.h))),
       locked: !!t.locked,
+      ...(cleanCrop(t.crop) ? { crop: cleanCrop(t.crop) } : {}),
     }));
   const { error } = await supabase
     .from("bentos")
@@ -39,7 +42,11 @@ export async function lockDirection(projectId: string) {
   const { supabase, user } = v;
   const { data: b } = await supabase.from("bentos").select("id, layout").eq("project_id", projectId).single();
   if (!b) throw new Error("not_found");
-  const { data: ver, error } = await supabase.from("bento_versions").insert({ bento_id: b.id, layout: b.layout, locked_by: user.id }).select("id, locked_at").single();
+  const { data: ver, error } = await supabase
+    .from("bento_versions")
+    .insert({ bento_id: b.id, layout: b.layout, locked_by: user.id })
+    .select("id, locked_at")
+    .single();
   if (error || !ver) throw new Error("owner_only");
   const { error: e2 } = await supabase.from("bentos").update({ locked: true }).eq("id", b.id);
   if (e2) throw new Error("owner_only");

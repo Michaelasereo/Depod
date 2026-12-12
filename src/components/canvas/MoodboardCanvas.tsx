@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { arrange, setLocked, type StarterLayout, type Tile } from "@/lib/bento/layout";
+import { arrange, setLocked, type StarterLayout, type Tile, setCrop, type Crop } from "@/lib/bento/layout";
 import type { BentoDoc } from "@/lib/bento/doc";
 import { isImage, prepare, type Prepared } from "@/lib/upload/prepare";
 import { takeParkedFiles } from "@/lib/upload/pending";
@@ -157,6 +157,13 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
       save(next);
       return next;
     });
+  // 20g: a tile's crop.
+  const cropTile = (id: string, crop: Crop | null) =>
+    setDoc((d) => {
+      const next = { ...d, tiles: setCrop(d.tiles, id, crop) };
+      save(next);
+      return next;
+    });
   const shuffle = () => relayout(bentoIds(), { seed: Math.floor(Math.random() * 1e9) });
   const changeStarter = (s: StarterLayout) => {
     setStarter(s);
@@ -173,8 +180,10 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
   const replaceTile = (oldId: string, newId: string) => {
     setDoc((d) => {
       const tiles = d.tiles.some((t) => t.imageId === newId)
-        ? d.tiles.map((t) => (t.imageId === oldId ? { ...t, imageId: newId } : t.imageId === newId ? { ...t, imageId: oldId } : t))
-        : d.tiles.map((t) => (t.imageId === oldId ? { ...t, imageId: newId } : t));
+        ? d.tiles.map((t) =>
+            t.imageId === oldId ? { ...t, imageId: newId, crop: undefined } : t.imageId === newId ? { ...t, imageId: oldId, crop: undefined } : t,
+          )
+        : d.tiles.map((t) => (t.imageId === oldId ? { ...t, imageId: newId, crop: undefined } : t));
       const next = { ...d, tiles };
       save(next);
       return next;
@@ -400,6 +409,7 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
               onShuffle={shuffle}
               onStarter={changeStarter}
               onLock={lock}
+              onCrop={cropTile}
               onRemove={removeFromBento}
               onReplace={setReplacing}
               onOpen={setDetail}
@@ -419,9 +429,7 @@ export function MoodboardCanvas({ data, api, shared }: { data: MoodboardData; ap
       {/* Floating chrome */}
       <div className="absolute left-4 top-4 flex items-center gap-2" data-menu>
         <CanvasNavLeft parent={shared ? `Shared by ${shared.by}` : data.projectName} current={data.name} onMenu={() => setMenuOpen((o) => !o)} />
-        {data.readOnly && (
-          <Badge icon="lock">Read-only</Badge>
-        )}
+        {data.readOnly && <Badge icon="lock">Read-only</Badge>}
         {menuOpen && (
           <div className="absolute left-0 top-[60px] z-30">
             <Menu>

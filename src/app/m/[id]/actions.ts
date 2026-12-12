@@ -1,5 +1,7 @@
 "use server";
 
+import { cleanCrop } from "@/lib/bento/layout";
+
 import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
 import type { BentoDoc } from "@/lib/bento/doc";
@@ -28,6 +30,7 @@ export async function saveBento(moodboardId: string, doc: BentoDoc) {
       w: Math.min(4, Math.max(1, Math.floor(t.w))),
       h: Math.min(8, Math.max(1, Math.floor(t.h))),
       locked: !!t.locked,
+      ...(cleanCrop(t.crop) ? { crop: cleanCrop(t.crop) } : {}),
     }));
   const { error } = await supabase
     .from("bentos")
@@ -45,10 +48,7 @@ export async function setStarter(moodboardId: string, starter: StarterLayout) {
 }
 
 /** Records an image the browser already uploaded to Storage, and returns it with a signed URL. */
-export async function recordImage(
-  moodboardId: string,
-  file: { path: string; width: number; height: number; hash: string; name: string },
-) {
+export async function recordImage(moodboardId: string, file: { path: string; width: number; height: number; hash: string; name: string }) {
   const { supabase, user } = await me();
   const { data: mb } = await supabase.from("moodboards").select("workspace_id").eq("id", moodboardId).single();
   if (!mb || !file.path.startsWith(`${mb.workspace_id}/${moodboardId}/`)) throw new Error("bad_path");
