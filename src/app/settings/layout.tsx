@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { TopNav } from "@/components/app/app";
+import { AppHeader } from "@/components/app/AppHeader";
+import { currentWorkspace } from "@/lib/data/workspace";
 import { verifiedUser } from "@/lib/security/flow";
 import { SettingsNav } from "./SettingsNav";
 
@@ -25,9 +26,7 @@ export default function SettingsLayout({ children }: LayoutProps<"/settings">) {
 async function Nav() {
   const v = await verifiedUser();
   if (!v) redirect("/auth/continue");
-  const { data: profile } = await v.supabase.from("profiles").select("name").eq("user_id", v.user.id).maybeSingle();
-  const { data: ws } = await v.supabase.from("workspaces").select("name, kind").order("created_at").limit(1).maybeSingle();
-  const name = profile?.name || v.user.email || "";
-  const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s: string) => s[0]!.toUpperCase()).join("");
-  return <TopNav workspace={ws?.name ?? "Personal"} initials={initials} />;
+  const ws = await currentWorkspace(v.supabase, v.user.id);
+  if (!ws) redirect("/home");
+  return <AppHeader supabase={v.supabase} user={v.user} workspaceId={ws.id} />;
 }

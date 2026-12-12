@@ -42,7 +42,10 @@ export function HomeClient({
   projects,
   limits,
   plan,
+  canEdit = true,
 }: {
+  /** Viewers (team workspaces) can't make moodboards. */
+  canEdit?: boolean;
   firstName: string;
   workspaceId: string;
   boards: HomeBoard[];
@@ -52,7 +55,11 @@ export function HomeClient({
 }) {
   const router = useRouter();
   // The greeting follows the visitor's clock, so it renders on the client only.
-  const hour = useSyncExternalStore(subscribe, () => new Date().getHours(), () => -1);
+  const hour = useSyncExternalStore(
+    subscribe,
+    () => new Date().getHours(),
+    () => -1,
+  );
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("edited");
   const [sortOpen, setSortOpen] = useState(false);
@@ -66,9 +73,7 @@ export function HomeClient({
   const atLimit = limits.moodboards !== null && boards.length >= limits.moodboards;
 
   const shown = useMemo(() => {
-    const list = boards.filter((b) =>
-      filter === "all" ? true : filter === "mine" ? b.mine : filter === "shared" ? !b.mine : b.projectId === filter,
-    );
+    const list = boards.filter((b) => (filter === "all" ? true : filter === "mine" ? b.mine : filter === "shared" ? !b.mine : b.projectId === filter));
     return list.sort((a, b) =>
       sort === "name" ? a.name.localeCompare(b.name) : sort === "created" ? b.createdAt.localeCompare(a.createdAt) : b.updatedAt.localeCompare(a.updatedAt),
     );
@@ -129,56 +134,64 @@ export function HomeClient({
       </h1>
 
       {/* Drop zone */}
-      <section
-        onDragOver={(e) => {
-          if (!e.dataTransfer.types.includes("Files")) return;
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          startWith([...e.dataTransfer.files]);
-        }}
-        className={cn(
-          "flex items-center justify-between gap-6 rounded-3xl border-[1.5px] border-dashed px-8 py-8",
-          over ? "border-border-focus bg-bg-hover" : "border-border-strong bg-bg-subtle",
-          first && "py-14",
-        )}
-      >
-        <div className="flex flex-col gap-1">
-          <h2 className="text-heading-20 text-text-primary">{busy ? "Starting your moodboard…" : "Drop images to start a moodboard"}</h2>
-          <p className="text-body-15 text-text-secondary">Or paste from Pinterest, screenshots or your files.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" leadingIcon="upload" disabled={busy} onClick={() => input.current?.click()}>
-            Browse files
-          </Button>
-          <Button leadingIcon="plus" disabled={busy} onClick={() => (atLimit ? setDialog({ kind: "limit" }) : setDialog({ kind: "new" }))}>
-            New moodboard
-          </Button>
-        </div>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          accept="image/*,.heic,.heif"
-          hidden
-          onChange={(e) => {
-            startWith([...(e.target.files ?? [])]);
-            e.target.value = "";
+      {canEdit && (
+        <section
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            setOver(true);
           }}
-        />
-      </section>
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            startWith([...e.dataTransfer.files]);
+          }}
+          className={cn(
+            "flex items-center justify-between gap-6 rounded-3xl border-[1.5px] border-dashed px-8 py-8",
+            over ? "border-border-focus bg-bg-hover" : "border-border-strong bg-bg-subtle",
+            first && "py-14",
+          )}
+        >
+          <div className="flex flex-col gap-1">
+            <h2 className="text-heading-20 text-text-primary">{busy ? "Starting your moodboard…" : "Drop images to start a moodboard"}</h2>
+            <p className="text-body-15 text-text-secondary">Or paste from Pinterest, screenshots or your files.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" leadingIcon="upload" disabled={busy} onClick={() => input.current?.click()}>
+              Browse files
+            </Button>
+            <Button leadingIcon="plus" disabled={busy} onClick={() => (atLimit ? setDialog({ kind: "limit" }) : setDialog({ kind: "new" }))}>
+              New moodboard
+            </Button>
+          </div>
+          <input
+            ref={input}
+            type="file"
+            multiple
+            accept="image/*,.heic,.heif"
+            hidden
+            onChange={(e) => {
+              startWith([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+        </section>
+      )}
 
       {!first && (
         <>
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-wrap gap-2">
-              <Chip selected={filter === "all"} onClick={() => setFilter("all")}>All</Chip>
-              <Chip selected={filter === "mine"} onClick={() => setFilter("mine")}>Mine</Chip>
-              <Chip selected={filter === "shared"} onClick={() => setFilter("shared")}>Shared with me</Chip>
+              <Chip selected={filter === "all"} onClick={() => setFilter("all")}>
+                All
+              </Chip>
+              <Chip selected={filter === "mine"} onClick={() => setFilter("mine")}>
+                Mine
+              </Chip>
+              <Chip selected={filter === "shared"} onClick={() => setFilter("shared")}>
+                Shared with me
+              </Chip>
               {projects.map((p) => (
                 <Chip key={p.id} selected={filter === p.id} onClick={() => setFilter(p.id)}>
                   {p.name}
@@ -205,7 +218,13 @@ export function HomeClient({
 
           {shown.length === 0 ? (
             <div className="flex justify-center py-12">
-              <EmptyState illustration="filter-none" title="Nothing here" body="No moodboards match this filter." actionLabel="Clear filter" onAction={() => setFilter("all")} />
+              <EmptyState
+                illustration="filter-none"
+                title="Nothing here"
+                body="No moodboards match this filter."
+                actionLabel="Clear filter"
+                onAction={() => setFilter("all")}
+              />
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -227,10 +246,16 @@ export function HomeClient({
       {menu && (
         <div data-menu className="absolute z-30" style={{ left: menu.x - 234, top: menu.y }}>
           <Menu>
-            <MenuItem icon="arrow-right" onSelect={() => router.push(`/m/${menu.id}`)}>Open</MenuItem>
-            <MenuItem icon="folder" onSelect={() => (setDialog({ kind: "move", id: menu.id }), setMenu(null))}>Move to…</MenuItem>
+            <MenuItem icon="arrow-right" onSelect={() => router.push(`/m/${menu.id}`)}>
+              Open
+            </MenuItem>
+            <MenuItem icon="folder" onSelect={() => (setDialog({ kind: "move", id: menu.id }), setMenu(null))}>
+              Move to…
+            </MenuItem>
             <MenuDivider />
-            <MenuItem icon="trash" danger onSelect={() => (setDialog({ kind: "delete", id: menu.id }), setMenu(null))}>Delete</MenuItem>
+            <MenuItem icon="trash" danger onSelect={() => (setDialog({ kind: "delete", id: menu.id }), setMenu(null))}>
+              Delete
+            </MenuItem>
           </Menu>
         </div>
       )}

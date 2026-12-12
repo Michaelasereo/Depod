@@ -102,3 +102,22 @@ export function securityChangeEmail(
     text: `${change.title}\n${line}\nWasn't you? ${link}`,
   };
 }
+
+const button = (href: string, label: string) =>
+  `<p style="margin:8px 0 0"><a href="${href}" style="display:inline-block;background:#0a0a0a;color:#ffffff;text-decoration:none;font-size:13px;font-weight:500;padding:10px 16px;border-radius:10px">${label}</a></p>`;
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+export const roleBlurb = (role: "editor" | "viewer") =>
+  role === "editor" ? "You'll join as an Editor: add images, build bentos and comment with the team." : "You'll join as a Viewer: view, comment and react.";
+
+/** 60b Invite email. The board thumbnails in Figma need public image URLs, so they wait for the CDN in Phase 8. */
+export function inviteEmail(to: string, i: { inviter: string; workspace: string; role: "editor" | "viewer"; url: string }): Mail {
+  const title = `${i.inviter} invited you to ${i.workspace}`;
+  return {
+    to,
+    subject: `${title} on Depod`,
+    html: shell(esc(title), p(esc(roleBlurb(i.role))) + button(i.url, "Accept invite")),
+    text: `${title}.\n${roleBlurb(i.role)}\nAccept the invite: ${i.url}\nIt expires in 7 days.`,
+  };
+}

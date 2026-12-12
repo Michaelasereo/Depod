@@ -119,7 +119,7 @@ export function Input({ leadingIcon, error, forceFocus, disabled, className, ...
       <input
         disabled={disabled}
         aria-invalid={error || undefined}
-        className="min-w-0 flex-1 bg-transparent text-text-primary outline-none placeholder:text-text-tertiary disabled:cursor-not-allowed"
+        className="min-w-0 flex-1 bg-transparent text-text-primary outline-none placeholder:text-text-tertiary focus-visible:outline-none disabled:cursor-not-allowed"
         {...rest}
       />
     </label>

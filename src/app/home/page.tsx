@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
-import { currentWorkspace, displayName, initialsOf } from "@/lib/data/workspace";
+import { currentWorkspace, displayName } from "@/lib/data/workspace";
 import { LIMITS } from "@/lib/data/plans";
 import { parseDoc } from "@/lib/bento/doc";
-import { TopNav } from "@/components/app/app";
+import { AppHeader } from "@/components/app/AppHeader";
 import { HomeClient, type HomeBoard } from "./HomeClient";
 
 export const metadata: Metadata = { title: "Home · Depod" };
@@ -68,7 +68,7 @@ async function Content() {
 
   return (
     <>
-      <TopNav current="home" workspace={ws.name === "Personal" ? `${name.split(" ")[0]} (personal)` : ws.name} initials={initialsOf(name)} />
+      <AppHeader supabase={supabase} user={user} current="home" workspaceId={ws.id} />
       <HomeClient
         firstName={name.split(" ")[0]}
         workspaceId={ws.id}
@@ -76,6 +76,7 @@ async function Content() {
         projects={projects ?? []}
         limits={LIMITS[ws.plan]}
         plan={ws.plan}
+        canEdit={ws.role !== "viewer"}
       />
     </>
   );
