@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
 import { needsBrief, writeBrief, type Target } from "@/lib/ai/brief";
+import { hashKey, newKey } from "@/lib/mcp/keys";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /* 64a / 64d: Available to AI switches and style briefs. Row-level security decides who may; this only shapes the data. */
 
@@ -57,6 +59,29 @@ export async function rewriteBrief(target: Target): Promise<{ ok: boolean }> {
   const { data } = await supabase.from("style_briefs").update({ updated_at: new Date().toISOString() }).eq(col(target), target.id).select("id");
   if (!data?.length) return { ok: false };
   if (await needsBrief(target, true)) after(() => writeBrief(target));
+  revalidatePath("/settings/ai-agents");
+  return { ok: true };
+}
+
+/* 64b / 64c Access keys. Created by the server so only the hash is stored; the key is returned once. */
+export async function createAccessKey(name: string): Promise<{ ok: true; key: string } | { ok: false; error: string }> {
+  const { user } = await me();
+  const clean = name.trim().slice(0, 60);
+  if (!clean) return { ok: false, error: "Give the key a name." };
+  const db = supabaseAdmin();
+  const { count } = await db.from("access_keys").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("revoked_at", null);
+  if ((count ?? 0) >= 20) return { ok: false, error: "You have 20 keys. Revoke one to make another." };
+  const key = newKey();
+  const { error } = await db.from("access_keys").insert({ user_id: user.id, name: clean, hash: hashKey(key), last4: key.slice(-4) });
+  if (error) return { ok: false, error: "We couldn't create the key. Try again." };
+  revalidatePath("/settings/ai-agents");
+  return { ok: true, key };
+}
+
+export async function revokeAccessKey(id: string): Promise<{ ok: boolean }> {
+  const { supabase } = await me();
+  const { data, error } = await supabase.from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", id).is("revoked_at", null).select("id");
+  if (error || !data?.length) return { ok: false };
   revalidatePath("/settings/ai-agents");
   return { ok: true };
 }

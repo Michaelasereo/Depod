@@ -11,6 +11,8 @@ const PROTECTED = ["/settings", "/home", "/projects", "/shared", "/m/", "/p/", "
 const SECOND_STEP = ["/verify"];
 
 export async function proxy(request: NextRequest) {
+  // The MCP server (64) authenticates agents itself, with bearer tokens; it has no browser session to refresh.
+  if (request.nextUrl.pathname.startsWith("/mcp")) return NextResponse.next();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: {

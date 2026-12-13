@@ -5,11 +5,11 @@ import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
 import { currentWorkspace } from "@/lib/data/workspace";
 import { needsBrief, writeBrief, type Target } from "@/lib/ai/brief";
-import { AvailableList, type AiRow } from "./AgentsClient";
+import { AccessKeys, AvailableList, type AiRow, type KeyRow } from "./AgentsClient";
 
 export const metadata: Metadata = { title: "AI agents · Depod" };
 
-/* Figma 64a Settings · AI agents. Step 1: Available to AI. Connecting agents and access keys come next. */
+/* Figma 64a Settings · AI agents. Access keys and Available to AI; connecting agents with sign-in comes next. */
 export default function AiAgentsPage() {
   return (
     <main className="flex max-w-[780px] flex-col gap-6">
@@ -33,11 +33,12 @@ async function Content() {
   const ws = await currentWorkspace(supabase, user.id);
   if (!ws) redirect("/home");
 
-  const [{ data: boards }, { data: projects }, { data: sources }, { data: briefs }] = await Promise.all([
+  const [{ data: boards }, { data: projects }, { data: sources }, { data: briefs }, { data: keys }] = await Promise.all([
     supabase.from("moodboards").select("id, name, project_id").eq("workspace_id", ws.id),
     supabase.from("projects").select("id, name").eq("workspace_id", ws.id),
     supabase.from("ai_sources").select("moodboard_id, project_id").eq("user_id", user.id).eq("workspace_id", ws.id),
     supabase.from("style_briefs").select("moodboard_id, project_id, status, brief, palette, edited, image_count, written_at").eq("workspace_id", ws.id),
+    supabase.from("access_keys").select("id, name, last4, created_at, last_used_at").eq("user_id", user.id).is("revoked_at", null).order("created_at"),
   ]);
   const ids = (boards ?? []).map((b) => b.id);
   const { data: images } = ids.length ? await supabase.from("images").select("moodboard_id").in("moodboard_id", ids) : { data: [] };
@@ -83,10 +84,14 @@ async function Content() {
     .sort((a, b) => Number(b.on) - Number(a.on) || (a.kind === b.kind ? 0 : a.kind === "project" ? -1 : 1) || a.name.localeCompare(b.name));
 
   const canEdit = ws.role === "owner" || ws.role === "editor";
+  const keyRows: KeyRow[] = (keys ?? []).map((k) => ({ id: k.id, name: k.name, last4: k.last4, createdAt: k.created_at, lastUsedAt: k.last_used_at }));
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-heading-20 text-text-primary">Available to AI</h2>
-      <AvailableList rows={rows} canEdit={canEdit} />
-    </section>
+    <>
+      <AccessKeys keys={keyRows} />
+      <section className="flex flex-col gap-4">
+        <h2 className="text-heading-20 text-text-primary">Available to AI</h2>
+        <AvailableList rows={rows} canEdit={canEdit} />
+      </section>
+    </>
   );
 }
