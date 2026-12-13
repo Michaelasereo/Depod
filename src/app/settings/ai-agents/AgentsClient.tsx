@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input, Toggle } from "@/components/ui/controls";
+import { Tooltip } from "@/components/ui/display";
 import { Modal } from "@/components/ui/overlays";
 import { Icon } from "@/components/icon/Icon";
 import { createAccessKey, disconnectAgent, revokeAccessKey, rewriteBrief, saveBrief, setAvailable } from "./actions";
@@ -11,15 +12,15 @@ import { createAccessKey, disconnectAgent, revokeAccessKey, rewriteBrief, saveBr
 export type Brief = { status: "writing" | "ready" | "failed"; text: string; palette: string[]; edited: boolean; imageCount: number; writtenAt: string | null };
 export type AiRow = { kind: "moodboard" | "project"; id: string; name: string; detail: string; on: boolean; brief: Brief | null };
 
-const status = (r: AiRow) => {
-  if (!r.on || !r.brief) return "";
+const status = (r: AiRow, briefsOn: boolean) => {
+  if (!briefsOn || !r.on || !r.brief) return "";
   if (r.brief.status === "writing") return " · Writing style brief…";
   if (r.brief.status === "failed") return " · Couldn't write the style brief";
   return " · Style brief ready";
 };
 
 /* 64a Available to AI. */
-export function AvailableList({ rows, canEdit }: { rows: AiRow[]; canEdit: boolean }) {
+export function AvailableList({ rows, canEdit, briefsOn }: { rows: AiRow[]; canEdit: boolean; briefsOn: boolean }) {
   const router = useRouter();
   const [on, setOn] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState<AiRow | null>(null);
@@ -27,7 +28,7 @@ export function AvailableList({ rows, canEdit }: { rows: AiRow[]; canEdit: boole
   const [, start] = useTransition();
 
   // While a brief is being written, check back every few seconds.
-  const writing = rows.some((r) => r.on && r.brief?.status === "writing");
+  const writing = briefsOn && rows.some((r) => r.on && r.brief?.status === "writing");
   useEffect(() => {
     if (!writing) return;
     const t = setInterval(() => router.refresh(), 4000);
@@ -50,10 +51,11 @@ export function AvailableList({ rows, canEdit }: { rows: AiRow[]; canEdit: boole
                 <span className="truncate text-label-13 text-text-primary">{r.name}</span>
                 <span className="truncate text-body-15 text-text-secondary">
                   {r.detail}
-                  {checked === r.on ? status(r) : ""}
+                  {checked === r.on ? status(r, briefsOn) : ""}
                 </span>
               </div>
-              {r.on && r.brief && r.brief.status !== "writing" && (
+              {!briefsOn && checked && <LockedBrief />}
+              {briefsOn && r.on && r.brief && r.brief.status !== "writing" && (
                 <Button variant="ghost" size="small" onClick={() => setOpen(r)}>
                   {r.brief.status === "failed" ? "Try again" : "View brief"}
                 </Button>
@@ -399,5 +401,26 @@ export function ConnectedAgents({ agents }: { agents: AgentRow[] }) {
         <p className="text-body-15 text-text-secondary">No agents connected yet.</p>
       )}
     </section>
+  );
+}
+
+/* 64a: style briefs are paused. A locked View brief; hover or focus shows "Coming soon". */
+function LockedBrief() {
+  return (
+    <span className="group relative inline-flex">
+      <button
+        type="button"
+        aria-disabled="true"
+        aria-label="View brief, coming soon"
+        onClick={(e) => e.preventDefault()}
+        className="inline-flex h-7 cursor-not-allowed items-center gap-1.5 rounded-lg px-3 text-label-13 text-text-primary opacity-40"
+      >
+        <Icon name="lock" size={16} />
+        View brief
+      </button>
+      <span className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        <Tooltip>Coming soon</Tooltip>
+      </span>
+    </span>
   );
 }

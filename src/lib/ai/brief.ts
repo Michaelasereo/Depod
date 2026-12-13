@@ -13,6 +13,9 @@ import { parseDoc } from "@/lib/bento/doc";
 
 export type Target = { kind: "moodboard" | "project"; id: string };
 
+/** Style briefs are paused ("Coming soon" in Settings). Turn this on to write briefs again; nothing else needs to change. */
+export const BRIEFS_ENABLED = false;
+
 const MODEL = "anthropic/claude-haiku-5.5";
 const MAX_IMAGES = 12;
 
@@ -75,6 +78,7 @@ const col = (t: Target) => (t.kind === "moodboard" ? "moodboard_id" : "project_i
  * An edited brief is kept unless `force`.
  */
 export async function needsBrief(target: Target, force = false): Promise<boolean> {
+  if (!BRIEFS_ENABLED) return false;
   const db = supabaseAdmin();
   const src = await briefSource(target);
   if (!src) return false;
@@ -103,6 +107,7 @@ const schema = z.object({
 
 /** Writes the brief with the model. Safe to call from `after`; failures are recorded, never thrown. */
 export async function writeBrief(target: Target): Promise<void> {
+  if (!BRIEFS_ENABLED) return;
   const db = supabaseAdmin();
   try {
     const src = await briefSource(target);
