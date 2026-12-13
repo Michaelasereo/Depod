@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, Toggle } from "@/components/ui/controls";
 import { Modal } from "@/components/ui/overlays";
 import { Icon } from "@/components/icon/Icon";
-import { createAccessKey, revokeAccessKey, rewriteBrief, saveBrief, setAvailable } from "./actions";
+import { createAccessKey, disconnectAgent, revokeAccessKey, rewriteBrief, saveBrief, setAvailable } from "./actions";
 
 export type Brief = { status: "writing" | "ready" | "failed"; text: string; palette: string[]; edited: boolean; imageCount: number; writtenAt: string | null };
 export type AiRow = { kind: "moodboard" | "project"; id: string; name: string; detail: string; on: boolean; brief: Brief | null };
@@ -316,6 +316,87 @@ export function AccessKeys({ keys }: { keys: KeyRow[] }) {
             </div>
           </Modal>
         </Overlay>
+      )}
+    </section>
+  );
+}
+
+/* 64a Connect an agent. */
+export function ConnectAgent({ link }: { link: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="text-heading-20 text-text-primary">Connect an agent</h2>
+      <div className="flex items-center justify-between gap-4 rounded-2xl border border-border-default bg-bg-surface px-5 py-4">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-label-13 text-text-primary">{link}</span>
+          <span className="text-body-15 text-text-secondary">Paste this link into Claude, Cursor or any app that supports MCP, then sign in to Depod to approve it.</span>
+        </div>
+        <Button
+          variant="ghost"
+          size="small"
+          onClick={async () => {
+            await navigator.clipboard.writeText(link);
+            setCopied(true);
+          }}
+        >
+          {copied ? "Copied" : "Copy link"}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+export type AgentRow = { id: string; name: string; host: string; createdAt: string; lastUsedAt: string | null };
+
+const read = (iso: string | null) => {
+  if (!iso) return "not used yet";
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (mins < 60) return mins <= 1 ? "last read just now" : `last read ${mins} minutes ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `last read ${hrs} hour${hrs === 1 ? "" : "s"} ago`;
+  const days = Math.round(hrs / 24);
+  return days === 1 ? "last read yesterday" : `last read ${days} days ago`;
+};
+
+/* 64a Connected agents. */
+export function ConnectedAgents({ agents }: { agents: AgentRow[] }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="text-heading-20 text-text-primary">Connected agents</h2>
+      {agents.length ? (
+        <ul className="divide-y divide-border-default overflow-hidden rounded-2xl border border-border-default bg-bg-surface">
+          {agents.map((a) => (
+            <li key={a.id} className="flex items-center gap-4 px-5 py-4">
+              <Icon name="sparkle" className="text-icon-primary" />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-label-13 text-text-primary">
+                  {a.name} <span className="text-text-secondary">· {a.host}</span>
+                </span>
+                <span className="truncate text-body-15 text-text-secondary">
+                  Connected {date(a.createdAt)} · {read(a.lastUsedAt)}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="small"
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    await disconnectAgent(a.id);
+                    router.refresh();
+                  })
+                }
+              >
+                Disconnect
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-body-15 text-text-secondary">No agents connected yet.</p>
       )}
     </section>
   );

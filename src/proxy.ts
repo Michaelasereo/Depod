@@ -7,12 +7,13 @@ import { STEP_COOKIE, readStep } from "@/lib/security/step-token";
  * Signed-in pages need both a Supabase session and the second step on this device.
  * Pages still check again on the server (verifiedUser); this is the fast, optimistic check.
  */
-const PROTECTED = ["/settings", "/home", "/projects", "/shared", "/m/", "/p/", "/new-team", "/invite/", "/billing/", "/try/save"];
+const PROTECTED = ["/settings", "/home", "/projects", "/shared", "/m/", "/p/", "/new-team", "/invite/", "/billing/", "/try/save", "/oauth/authorize"];
 const SECOND_STEP = ["/verify"];
 
 export async function proxy(request: NextRequest) {
-  // The MCP server (64) authenticates agents itself, with bearer tokens; it has no browser session to refresh.
-  if (request.nextUrl.pathname.startsWith("/mcp")) return NextResponse.next();
+  // The MCP server and its OAuth endpoints (64) are called by apps with bearer tokens or none; no browser session to refresh.
+  const p0 = request.nextUrl.pathname;
+  if (p0.startsWith("/mcp") || p0.startsWith("/.well-known/") || p0 === "/oauth/token" || p0 === "/oauth/register") return NextResponse.next();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: {
@@ -32,7 +33,8 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = to;
     url.search = "";
-    if ((to === "/sign-in" || to === "/auth/continue") && path !== "/") url.searchParams.set("next", path);
+    // Keep the query: an agent's sign-in request (/oauth/authorize?…) must survive signing in.
+    if ((to === "/sign-in" || to === "/auth/continue") && path !== "/") url.searchParams.set("next", path + request.nextUrl.search);
     const r = NextResponse.redirect(url);
     response.cookies.getAll().forEach((c) => r.cookies.set(c));
     return r;

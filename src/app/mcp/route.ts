@@ -1,11 +1,12 @@
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { z } from "zod";
 import { verifyKey } from "@/lib/mcp/keys";
+import { verifyAccessToken } from "@/lib/mcp/oauth";
 import { listSources, readMoodboard, readProject, viewImages } from "@/lib/mcp/read";
 
 /*
  * The Depod MCP server (64). Read-only: agents can look at the moodboards and projects a person made available to AI, never change them.
- * Step 2 signs agents in with access keys (Authorization: Bearer dpd_…). Sign in with Depod comes in step 3.
+ * Agents sign in with Depod (OAuth, Bearer dpa_…) or with an access key (Bearer dpd_…).
  */
 
 type Ctx = { http?: { authInfo?: { extra?: Record<string, unknown> } } };
@@ -101,6 +102,10 @@ const handler = createMcpHandler(
 const authed = withMcpAuth(
   handler,
   async (_req, token) => {
+    if (token?.startsWith("dpa_")) {
+      const t = await verifyAccessToken(token);
+      return t ? { token, clientId: t.clientId, scopes: ["read"], extra: { userId: t.userId } } : undefined;
+    }
     const key = await verifyKey(token);
     return key ? { token: token!, clientId: `key:${key.keyId}`, scopes: ["read"], extra: { userId: key.userId } } : undefined;
   },

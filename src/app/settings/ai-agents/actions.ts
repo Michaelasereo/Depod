@@ -85,3 +85,12 @@ export async function revokeAccessKey(id: string): Promise<{ ok: boolean }> {
   revalidatePath("/settings/ai-agents");
   return { ok: true };
 }
+
+/* 64a Connected agents: Disconnect ends the connection; its tokens stop working at once. */
+export async function disconnectAgent(id: string): Promise<{ ok: boolean }> {
+  const { supabase } = await me();
+  const { data, error } = await supabase.from("agent_connections").update({ revoked_at: new Date().toISOString() }).eq("id", id).is("revoked_at", null).select("id");
+  if (error || !data?.length) return { ok: false };
+  revalidatePath("/settings/ai-agents");
+  return { ok: true };
+}
