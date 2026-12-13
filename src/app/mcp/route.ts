@@ -1,6 +1,7 @@
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { z } from "zod";
 import { verifyKey } from "@/lib/mcp/keys";
+import { rateLimited } from "@/lib/mcp/limit";
 import { verifyAccessToken } from "@/lib/mcp/oauth";
 import { listSources, readMoodboard, readProject, viewImages } from "@/lib/mcp/read";
 
@@ -112,4 +113,6 @@ const authed = withMcpAuth(
   { required: true },
 );
 
-export { authed as GET, authed as POST, authed as DELETE };
+const limited = async (req: Request) => (await rateLimited(req)) ?? authed(req);
+
+export { limited as GET, limited as POST, limited as DELETE };
