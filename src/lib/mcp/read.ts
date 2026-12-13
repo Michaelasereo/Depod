@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { parseDoc } from "@/lib/bento/doc";
-import { needsBrief, writeBrief, type Target } from "@/lib/ai/brief";
+import { BRIEFS_ENABLED, needsBrief, writeBrief, type Target } from "@/lib/ai/brief";
 
 /*
  * What an agent may read (64). Everything here runs with the service role, so every read checks, explicitly:
@@ -43,7 +43,9 @@ async function briefs(db: Db, boardIds: string[], projectIds: string[]) {
   return new Map((data ?? []).map((b) => [(b.moodboard_id ?? b.project_id) as string, { status: b.status, brief: b.brief, palette: b.palette ?? [] }]));
 }
 const briefOut = (b?: { status: string; brief: string; palette: string[] }) =>
-  !b || b.status === "writing"
+  !BRIEFS_ENABLED
+    ? {}
+    : !b || b.status === "writing"
     ? { style_brief: null, palette: b?.palette ?? [], note: "The style brief is being written. Ask again in a minute." }
     : b.status === "failed"
       ? { style_brief: null, palette: [], note: "Depod couldn't write a style brief for this one. Use the images." }

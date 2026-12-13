@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
 import { currentWorkspace } from "@/lib/data/workspace";
-import { needsBrief, writeBrief, type Target } from "@/lib/ai/brief";
+import { BRIEFS_ENABLED, needsBrief, writeBrief, type Target } from "@/lib/ai/brief";
 import { AccessKeys, AvailableList, ConnectAgent, ConnectedAgents, type AgentRow, type AiRow, type KeyRow } from "./AgentsClient";
 
 export const metadata: Metadata = { title: "AI agents · Depod" };
@@ -97,7 +97,7 @@ async function Content() {
       <AccessKeys keys={keyRows} />
       <section className="flex flex-col gap-4">
         <h2 className="text-heading-20 text-text-primary">Available to AI</h2>
-        <AvailableList rows={rows} canEdit={canEdit} />
+        <AvailableList rows={rows} canEdit={canEdit} briefsOn={BRIEFS_ENABLED} />
       </section>
     </>
   );
