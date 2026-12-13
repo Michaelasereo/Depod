@@ -3,10 +3,10 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { Toggle } from "@/components/ui/controls";
+import { Input, Toggle } from "@/components/ui/controls";
 import { Modal } from "@/components/ui/overlays";
 import { Icon } from "@/components/icon/Icon";
-import { rewriteBrief, saveBrief, setAvailable } from "./actions";
+import { createAccessKey, revokeAccessKey, rewriteBrief, saveBrief, setAvailable } from "./actions";
 
 export type Brief = { status: "writing" | "ready" | "failed"; text: string; palette: string[]; edited: boolean; imageCount: number; writtenAt: string | null };
 export type AiRow = { kind: "moodboard" | "project"; id: string; name: string; detail: string; on: boolean; brief: Brief | null };
@@ -183,5 +183,140 @@ function BriefDialog({ row, brief, canEdit, onClose, onDone }: { row: AiRow; bri
         {error && <p className="text-caption-12 text-text-danger">{error}</p>}
       </Modal>
     </div>
+  );
+}
+
+export type KeyRow = { id: string; name: string; last4: string; createdAt: string; lastUsedAt: string | null };
+
+const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const used = (iso: string | null) => {
+  if (!iso) return "never used";
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  return days < 1 ? "last used today" : days === 1 ? "last used yesterday" : `last used ${days} days ago`;
+};
+
+function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-bg-overlay p-4"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+    >
+      {children}
+    </div>
+  );
+}
+
+/* 64a Access keys, with 64b Create an access key and 64c Copy your key now. */
+export function AccessKeys({ keys }: { keys: KeyRow[] }) {
+  const router = useRouter();
+  const [dialog, setDialog] = useState<"create" | { name: string; key: string } | null>(null);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string>();
+  const [copied, setCopied] = useState(false);
+  const [pending, start] = useTransition();
+
+  const close = () => (setDialog(null), setName(""), setError(undefined), setCopied(false), router.refresh());
+
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-heading-20 text-text-primary">Access keys</h2>
+        <Button variant="secondary" leadingIcon="plus" onClick={() => setDialog("create")}>
+          Create key
+        </Button>
+      </div>
+      {keys.length > 0 ? (
+        <ul className="divide-y divide-border-default overflow-hidden rounded-2xl border border-border-default bg-bg-surface">
+          {keys.map((k) => (
+            <li key={k.id} className="flex items-center gap-4 px-5 py-4">
+              <Icon name="lock" className="text-icon-primary" />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-label-13 text-text-primary">{k.name}</span>
+                <span className="truncate text-body-15 text-text-secondary">
+                  dpd_••••{k.last4} · Created {date(k.createdAt)} · {used(k.lastUsedAt)}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="small"
+                disabled={pending}
+                onClick={() =>
+                  start(async () => {
+                    await revokeAccessKey(k.id);
+                    router.refresh();
+                  })
+                }
+              >
+                Revoke
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-body-15 text-text-secondary">No keys yet.</p>
+      )}
+
+      {dialog === "create" && (
+        <Overlay onClose={close}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              start(async () => {
+                const r = await createAccessKey(name);
+                if (!r.ok) return setError(r.error);
+                setDialog({ name: name.trim(), key: r.key });
+              });
+            }}
+          >
+            <Modal
+              title="Create an access key"
+              body="For tools that can't sign in, like scripts and plugins. The key can read the moodboards you've made available to AI, and nothing else."
+              secondaryLabel="Cancel"
+              onSecondary={close}
+              primaryLabel={pending ? "Creating…" : "Create key"}
+              primaryType="submit"
+              primaryDisabled={pending || !name.trim()}
+              onClose={close}
+            >
+              <label className="flex flex-col gap-2">
+                <span className="text-label-13 text-text-primary">Name</span>
+                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Figma plugin" maxLength={60} autoFocus />
+              </label>
+              {error && <p className="text-caption-12 text-text-danger">{error}</p>}
+            </Modal>
+          </form>
+        </Overlay>
+      )}
+
+      {dialog && dialog !== "create" && (
+        <Overlay onClose={close}>
+          <Modal
+            title="Copy your key now"
+            body="This is the only time Depod shows it. Keep it somewhere safe, like a password manager. If you lose it, revoke it and make a new one."
+            secondaryLabel="Done"
+            onSecondary={close}
+            onClose={close}
+          >
+            <div className="flex flex-col gap-2">
+              <span className="text-label-13 text-text-primary">{dialog.name}</span>
+              <div className="flex items-center gap-2">
+                <Input value={dialog.key} readOnly onFocus={(e) => e.currentTarget.select()} className="font-mono" />
+                <Button
+                  variant="ghost"
+                  size="small"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(dialog.key);
+                    setCopied(true);
+                  }}
+                >
+                  {copied ? "Copied" : "Copy"}
+                </Button>
+              </div>
+            </div>
+          </Modal>
+        </Overlay>
+      )}
+    </section>
   );
 }
