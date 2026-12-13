@@ -7,7 +7,7 @@ import type { ProjectApi, ProjectData } from "@/components/canvas/types";
 import { createMoodboard } from "@/app/home/actions";
 import { setShareLink } from "@/app/share/actions";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import { lockDirection, saveProjectBento, unlockDirection } from "./actions";
+import { addMoodboardsToProject, listAddCandidates, lockDirection, saveProjectBento, unlockDirection } from "./actions";
 
 export function ProjectEditor({ data }: { data: ProjectData }) {
   const router = useRouter();
@@ -30,6 +30,12 @@ export function ProjectEditor({ data }: { data: ProjectData }) {
         const r = await createMoodboard(name, data.id);
         if (!r.ok) return r.error === "limit" ? "The Free plan holds 3 moodboards. Delete one or upgrade to add another." : "We couldn't create the moodboard. Try again.";
         router.push(`/m/${r.id}`);
+      },
+      listAddCandidates: () => listAddCandidates(data.id),
+      addExisting: async (ids) => {
+        const r = await addMoodboardsToProject(data.id, ids);
+        if (!r.ok) return "We couldn't add the moodboards. Try again.";
+        router.refresh();
       },
     }),
     [data.id, data.workspaceId, data.isOwner, data.me, router],

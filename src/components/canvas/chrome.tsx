@@ -109,9 +109,12 @@ export function CanvasNavRight({
   onSecondary,
   onPrimary,
   extra,
+  leading,
 }: {
   /** Between Share and the primary action: History (45b). */
   extra?: React.ReactNode;
+  /** Before Share: Add existing (47a). */
+  leading?: React.ReactNode;
   primaryIcon?: IconName;
   people: Array<{ initials: string; name: string }>;
   secondaryLabel?: string;
@@ -127,6 +130,7 @@ export function CanvasNavRight({
           <Avatar key={p.name} initials={p.initials} name={p.name} size={24} />
         ))}
       </span>
+      {leading}
       <Button variant="secondary" onClick={onSecondary}>
         {secondaryLabel}
       </Button>

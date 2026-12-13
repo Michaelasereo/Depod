@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { Icon } from "../icon/Icon";
@@ -224,5 +224,136 @@ export function PlanLimitDialog({ kind, plan, onClose }: { kind: "images" | "moo
         onClose={onClose}
       />
     </Overlay>
+  );
+}
+
+/* 47a Add existing moodboards to a project, 47b nothing to add. */
+export type AddCandidate = { id: string; name: string; imageCount: number; fromProject: string | null; thumbs: string[] };
+
+export function AddExistingDialog({
+  projectName,
+  load,
+  onAdd,
+  onClose,
+}: {
+  projectName: string;
+  load: () => Promise<AddCandidate[]>;
+  onAdd: (ids: string[]) => Promise<string | void>;
+  onClose: () => void;
+}) {
+  const [items, setItems] = useState<AddCandidate[] | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string>();
+  const [pending, start] = useTransition();
+
+  useEffect(() => {
+    let live = true;
+    load()
+      .then((c) => live && setItems(c))
+      .catch(() => live && (setItems([]), setError("We couldn't load your moodboards. Close this and try again.")));
+    return () => {
+      live = false;
+    };
+  }, [load]);
+
+  if (items && items.length === 0 && !error) {
+    return (
+      <Overlay onClose={onClose}>
+        <Modal
+          title="Nothing to add yet"
+          body={`Every moodboard in this workspace is already in ${projectName}. Moodboards you make later will show up here.`}
+          secondaryLabel="Close"
+          onSecondary={onClose}
+          onClose={onClose}
+        />
+      </Overlay>
+    );
+  }
+
+  const n = picked.size;
+  const toggle = (id: string) =>
+    setPicked((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <Overlay onClose={onClose}>
+      <Modal
+        title={`Add moodboards to ${projectName}`}
+        body="Pick the moodboards to bring into this project. One that is in another project moves here."
+        secondaryLabel="Cancel"
+        onSecondary={onClose}
+        primaryLabel={pending ? "Adding…" : n > 0 ? `Add ${n} moodboard${n === 1 ? "" : "s"}` : "Add moodboards"}
+        primaryDisabled={n === 0 || pending}
+        onPrimary={() =>
+          start(async () => {
+            const err = await onAdd([...picked]);
+            if (err) setError(err);
+          })
+        }
+        onClose={onClose}
+      >
+        <div className="-mx-1 flex max-h-[360px] flex-col gap-1 overflow-y-auto px-1">
+          {items === null
+            ? [0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-[10px] bg-bg-subtle" />)
+            : items.map((b) => {
+                const on = picked.has(b.id);
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    disabled={pending}
+                    onClick={() => toggle(b.id)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-[10px] px-3 py-2 text-left",
+                      on ? "bg-bg-subtle" : "hover:bg-bg-hover",
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px]",
+                        on ? "bg-action-primary text-action-on-primary" : "border-[1.5px] border-border-strong bg-bg-surface",
+                      )}
+                    >
+                      {on && <Icon name="check" size={16} />}
+                    </span>
+                    <Thumb urls={b.thumbs} />
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-body-15 text-text-primary">{b.name}</span>
+                      <span className="truncate text-caption-12 text-text-secondary">
+                        {b.imageCount} image{b.imageCount === 1 ? "" : "s"} · {b.fromProject ? `Moves from ${b.fromProject}` : "Not in a project"}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+        </div>
+        {error && <p className="text-caption-12 text-text-danger">{error}</p>}
+      </Modal>
+    </Overlay>
+  );
+}
+
+/* 56×40: one image on the left, two stacked on the right. Empty slots stay neutral. */
+function Thumb({ urls }: { urls: string[] }) {
+  const cell = (i: number, cls: string) =>
+    urls[i] ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={urls[i]} alt="" className={cn("object-cover", cls)} />
+    ) : (
+      <span className={cn("bg-bg-subtle", cls)} />
+    );
+  return (
+    <span className="grid h-10 w-14 shrink-0 grid-cols-[34px_20px] grid-rows-2 gap-0.5 overflow-hidden rounded-md">
+      {cell(0, "row-span-2 size-full")}
+      {cell(1, "size-full")}
+      {cell(2, "size-full")}
+    </span>
   );
 }
