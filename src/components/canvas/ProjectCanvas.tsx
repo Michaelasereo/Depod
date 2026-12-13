@@ -10,7 +10,7 @@ import type { BentoDoc } from "@/lib/bento/doc";
 import { Badge, Toast } from "../ui/display";
 import { Button } from "../ui/Button";
 import { EmptyState, Menu, MenuItem } from "../ui/overlays";
-import { NewMoodboardDialog } from "../app/moodboard-dialogs";
+import { AddExistingDialog, NewMoodboardDialog } from "../app/moodboard-dialogs";
 import { CanvasNavLeft, CanvasNavRight, SharedNavRight, Toolbar, Zoom, type CanvasTool } from "./chrome";
 import type { SharedMode } from "./MoodboardCanvas";
 import { BentoPanel } from "./BentoPanel";
@@ -126,7 +126,7 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [tool, setTool] = useState<CanvasTool>(shared ? "hand" : "select");
   const [replacing, setReplacing] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"share" | "new" | null>(null);
+  const [dialog, setDialog] = useState<"share" | "new" | "existing" | null>(null);
   const [share, setShare] = useState<ShareState>(data.share);
   const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState<{ msg: string; action?: { label: string; run: () => void } } | null>(null);
@@ -304,8 +304,10 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
             illustration="project-canvas"
             title="This project is empty"
             body="Add moodboards to compare them side by side, then build the project bento from the best images."
-            actionLabel={data.canEdit && api.createMoodboard ? "Add moodboard" : undefined}
+            actionLabel={data.canEdit && api.createMoodboard ? "New moodboard" : undefined}
             onAction={() => setDialog("new")}
+            secondaryLabel={data.canEdit && api.addExisting ? "Add existing" : undefined}
+            onSecondary={() => setDialog("existing")}
           />
         </div>
       ) : (
@@ -436,7 +438,7 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
               )}
               {data.canEdit && api.createMoodboard && (
                 <MenuItem icon="plus" onSelect={() => (setMenuOpen(false), setDialog("new"))}>
-                  Add moodboard
+                  New moodboard
                 </MenuItem>
               )}
             </Menu>
@@ -451,6 +453,13 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
             people={data.people}
             secondaryLabel="Share"
             onSecondary={() => setDialog("share")}
+            leading={
+              data.canEdit && api.addExisting ? (
+                <Button variant="secondary" onClick={() => setDialog("existing")}>
+                  Add existing
+                </Button>
+              ) : null
+            }
             extra={
               collab && (versions.length > 0 || locked) ? (
                 <Button variant="secondary" leadingIcon="history" aria-expanded={historyOpen} onClick={() => setHistoryOpen((o) => !o)}>
@@ -618,6 +627,19 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
           defaultProjectId={data.id}
           onClose={() => setDialog(null)}
           onCreate={(name) => api.createMoodboard!(name)}
+        />
+      )}
+      {dialog === "existing" && api.listAddCandidates && api.addExisting && (
+        <AddExistingDialog
+          projectName={data.name}
+          load={api.listAddCandidates}
+          onClose={() => setDialog(null)}
+          onAdd={async (ids) => {
+            const err = await api.addExisting!(ids);
+            if (err) return err;
+            setDialog(null);
+            showToast(`Added ${ids.length} moodboard${ids.length === 1 ? "" : "s"}`);
+          }}
         />
       )}
     </div>

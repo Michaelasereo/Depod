@@ -3,6 +3,7 @@
 import { cleanCrop } from "@/lib/bento/layout";
 
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { verifiedUser } from "@/lib/security/flow";
 import { parseDoc, type BentoDoc } from "@/lib/bento/doc";
 
@@ -60,4 +61,69 @@ export async function unlockDirection(projectId: string) {
   if (!v) redirect("/auth/continue");
   const { data, error } = await v.supabase.from("bentos").update({ locked: false }).eq("project_id", projectId).select("id");
   if (error || !data?.length) throw new Error("owner_only");
+}
+
+/** 47a: a moodboard in the picker. `fromProject` names the project it would leave. */
+export type AddCandidate = { id: string; name: string; imageCount: number; fromProject: string | null; thumbs: string[] };
+
+/** 47a: moodboards in this project's workspace that aren't in it yet. Loaded when the dialog opens. */
+export async function listAddCandidates(projectId: string): Promise<AddCandidate[]> {
+  const v = await verifiedUser();
+  if (!v) redirect(`/auth/continue?next=/p/${projectId}`);
+  const { supabase } = v;
+  const { data: project } = await supabase.from("projects").select("workspace_id").eq("id", projectId).maybeSingle();
+  if (!project) return [];
+  const [{ data: boards }, { data: projects }] = await Promise.all([
+    supabase.from("moodboards").select("id, name, project_id, updated_at").eq("workspace_id", project.workspace_id).order("updated_at", { ascending: false }),
+    supabase.from("projects").select("id, name").eq("workspace_id", project.workspace_id),
+  ]);
+  const others = (boards ?? []).filter((b) => b.project_id !== projectId);
+  if (!others.length) return [];
+  const ids = others.map((b) => b.id);
+  const [{ data: images }, { data: bentos }] = await Promise.all([
+    supabase.from("images").select("id, moodboard_id, file_path").in("moodboard_id", ids),
+    supabase.from("bentos").select("moodboard_id, layout").in("moodboard_id", ids),
+  ]);
+  // Thumbnails: the first three tiles of each bento, or its first references (same rule as Home cards).
+  const pathOf = new Map((images ?? []).map((i) => [i.id, i.file_path]));
+  const thumbs = new Map<string, string[]>();
+  for (const b of others) {
+    const doc = parseDoc(bentos?.find((x) => x.moodboard_id === b.id)?.layout);
+    const fromBento = [...doc.tiles].sort((a, c) => a.y - c.y || a.x - c.x).map((t) => pathOf.get(t.imageId));
+    const fromRefs = (images ?? []).filter((i) => i.moodboard_id === b.id).map((i) => i.file_path);
+    thumbs.set(b.id, [...new Set([...fromBento, ...fromRefs].filter(Boolean) as string[])].slice(0, 3));
+  }
+  const paths = [...new Set([...thumbs.values()].flat())];
+  const { data: signed } = paths.length ? await supabase.storage.from("images").createSignedUrls(paths, 60 * 60) : { data: [] };
+  const urlOf = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+  const projectName = new Map((projects ?? []).map((p) => [p.id, p.name]));
+  return others.map((b) => ({
+    id: b.id,
+    name: b.name,
+    imageCount: (images ?? []).filter((i) => i.moodboard_id === b.id).length,
+    fromProject: b.project_id ? projectName.get(b.project_id) ?? "another project" : null,
+    thumbs: (thumbs.get(b.id) ?? []).map((p) => urlOf.get(p) ?? "").filter(Boolean),
+  }));
+}
+
+/** 47a: move the picked moodboards into this project. Only boards from the same workspace; row-level security decides who may. */
+export async function addMoodboardsToProject(projectId: string, ids: string[]): Promise<{ ok: boolean }> {
+  const v = await verifiedUser();
+  if (!v) redirect(`/auth/continue?next=/p/${projectId}`);
+  const { supabase } = v;
+  const clean = [...new Set(ids)].filter((id) => typeof id === "string").slice(0, 200);
+  if (!clean.length) return { ok: true };
+  const { data: project } = await supabase.from("projects").select("workspace_id").eq("id", projectId).maybeSingle();
+  if (!project) return { ok: false };
+  const { data, error } = await supabase
+    .from("moodboards")
+    .update({ project_id: projectId })
+    .in("id", clean)
+    .eq("workspace_id", project.workspace_id)
+    .select("id");
+  if (error || (data ?? []).length !== clean.length) return { ok: false };
+  revalidatePath(`/p/${projectId}`);
+  revalidatePath("/home");
+  revalidatePath("/projects");
+  return { ok: true };
 }

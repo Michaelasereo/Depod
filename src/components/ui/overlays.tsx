@@ -111,6 +111,8 @@ export function EmptyState({
   actionLabel,
   actionIcon,
   onAction,
+  secondaryLabel,
+  onSecondary,
 }: {
   illustration: IllustrationName;
   title: string;
@@ -118,6 +120,9 @@ export function EmptyState({
   actionLabel?: string;
   actionIcon?: IconName;
   onAction?: () => void;
+  /** A second, secondary action beside the first (23b). */
+  secondaryLabel?: string;
+  onSecondary?: () => void;
 }) {
   return (
     <div className="flex w-[360px] max-w-full flex-col items-center gap-2 text-center">
@@ -128,9 +133,16 @@ export function EmptyState({
       {actionLabel && (
         <>
           <div className="h-2" />
-          <Button leadingIcon={actionIcon} onClick={onAction}>
-            {actionLabel}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button leadingIcon={actionIcon} onClick={onAction}>
+              {actionLabel}
+            </Button>
+            {secondaryLabel && (
+              <Button variant="secondary" onClick={onSecondary}>
+                {secondaryLabel}
+              </Button>
+            )}
+          </div>
         </>
       )}
     </div>

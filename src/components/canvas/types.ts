@@ -1,3 +1,4 @@
+import type { AddCandidate } from "../app/moodboard-dialogs";
 import type { BentoDoc } from "@/lib/bento/doc";
 import type { StarterLayout } from "@/lib/bento/layout";
 import type { Prepared } from "@/lib/upload/prepare";
@@ -89,6 +90,9 @@ export type ProjectApi = {
   /** 43b: toggle my reaction on a moodboard card. */
   react?(boardId: string, emoji: string, on: boolean): Promise<void>;
   createMoodboard?(name: string): Promise<string | void>;
+  /** 47a: moodboards that could join this project, and adding the picked ones. */
+  listAddCandidates?(): Promise<AddCandidate[]>;
+  addExisting?(ids: string[]): Promise<string | void>;
   share: ShareApi;
 };
 
