@@ -86,7 +86,7 @@ const handler = createMcpHandler(
         ];
         for (const i of data.images) {
           if (i.data) content.push({ type: "image", data: i.data, mimeType: i.mimeType! });
-          else content.push({ type: "text", text: `${i.name ?? i.id}: ${i.skipped}` });
+          else content.push({ type: "text", text: `Image ${i.id}: ${i.skipped}` });
         }
         return { content };
       },

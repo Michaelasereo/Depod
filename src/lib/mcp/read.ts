@@ -86,8 +86,9 @@ export async function listSources(userId: string) {
       moodboards: visibleBoards.filter((b) => b.project_id === p.id).map((b) => ({ id: b.id, name: b.name, image_count: count(b.id) })),
       ...briefOut(bmap.get(p.id)),
     })),
+    // Moodboards turned on by themselves. One inside a project that's on is listed under that project only.
     moodboards: visibleBoards
-      .filter((b) => a.boards.has(b.id))
+      .filter((b) => a.boards.has(b.id) && !(b.project_id && a.projects.has(b.project_id)))
       .map((b) => ({ id: b.id, name: b.name, workspace: wsName.get(b.workspace_id), image_count: count(b.id), ...briefOut(bmap.get(b.id)) })),
   };
 }
@@ -137,7 +138,6 @@ export async function readMoodboard(userId: string, id: string) {
     },
     images: ordered.map((i) => ({
       id: i.id,
-      name: i.name,
       width: i.width,
       height: i.height,
       in_bento: tiles.some((t) => t.imageId === i.id),
@@ -175,7 +175,7 @@ export async function readProject(userId: string, id: string) {
         : "The project bento: the images picked from its moodboards so far. Not locked yet.",
       locked: !!bento?.locked,
       tiles: tiles.map((t, i) => ({ rank: i + 1, image_id: t.imageId, x: t.x, y: t.y, w: t.w, h: t.h })),
-      images: direction.map((i) => ({ id: i.id, name: i.name, width: i.width, height: i.height, url: urls.get(i.file_path) ?? null })),
+      images: direction.map((i) => ({ id: i.id, width: i.width, height: i.height, url: urls.get(i.file_path) ?? null })),
     },
     moodboards: (boards ?? []).map((b) => ({
       id: b.id,
@@ -199,18 +199,18 @@ export async function viewImages(userId: string, id: string, limit: number) {
   const list = board ? board.images : project!.direction.images;
   const ids = list.slice(0, limit).map((i) => i.id);
   const { data: rows } = ids.length ? await db.from("images").select("id, file_path").in("id", ids) : { data: [] };
-  const out: Array<{ id: string; name: string | null; data?: string; mimeType?: string; skipped?: string }> = [];
+  const out: Array<{ id: string; data?: string; mimeType?: string; skipped?: string }> = [];
   for (const i of list.slice(0, limit)) {
     const path = rows?.find((r) => r.id === i.id)?.file_path;
     if (!path) continue;
     const { data: blob } = await db.storage.from("images").download(path);
     if (!blob) continue;
     if (blob.size > MAX_BYTES) {
-      out.push({ id: i.id, name: i.name, skipped: "Too large to send inline; open its url instead." });
+      out.push({ id: i.id, skipped: "Too large to send inline; open its url instead." });
       continue;
     }
     const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
-    out.push({ id: i.id, name: i.name, data: Buffer.from(await blob.arrayBuffer()).toString("base64"), mimeType: type });
+    out.push({ id: i.id, data: Buffer.from(await blob.arrayBuffer()).toString("base64"), mimeType: type });
   }
   return { name: board?.name ?? project!.name, images: out };
 }
