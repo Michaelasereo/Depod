@@ -29,6 +29,11 @@
   --alpha-black-40: #0a0a0a66;
   --alpha-black-60: #0a0a0a99;
   --alpha-white-8: #ffffff14;
+  --blue-600: #2563eb;
+  --violet-600: #7c3aed;
+  --pink-600: #db2777;
+  --orange-600: #ea580c;
+  --teal-600: #0d9488;
 }
 
 :root, [data-theme="light"] {
@@ -64,6 +69,13 @@
   --illustration-line: var(--neutral-1000);
   --illustration-fill: var(--neutral-0);
   --illustration-shade: var(--neutral-200);
+  --presence-1: var(--blue-600);
+  --presence-2: var(--violet-600);
+  --presence-3: var(--pink-600);
+  --presence-4: var(--orange-600);
+  --presence-5: var(--teal-600);
+  --presence-6: var(--green-600);
+  --text-on-presence: var(--neutral-0);
 }
 
 [data-theme="dark"] {
@@ -99,6 +111,13 @@
   --illustration-line: var(--neutral-100);
   --illustration-fill: var(--neutral-850);
   --illustration-shade: var(--neutral-750);
+  --presence-1: var(--blue-600);
+  --presence-2: var(--violet-600);
+  --presence-3: var(--pink-600);
+  --presence-4: var(--orange-600);
+  --presence-5: var(--teal-600);
+  --presence-6: var(--green-600);
+  --text-on-presence: var(--neutral-0);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -135,6 +154,13 @@
     --illustration-line: var(--neutral-100);
     --illustration-fill: var(--neutral-850);
     --illustration-shade: var(--neutral-750);
+    --presence-1: var(--blue-600);
+    --presence-2: var(--violet-600);
+    --presence-3: var(--pink-600);
+    --presence-4: var(--orange-600);
+    --presence-5: var(--teal-600);
+    --presence-6: var(--green-600);
+    --text-on-presence: var(--neutral-0);
   }
 }
 
@@ -171,6 +197,13 @@
   --color-illustration-line: var(--illustration-line);
   --color-illustration-fill: var(--illustration-fill);
   --color-illustration-shade: var(--illustration-shade);
+  --color-presence-1: var(--presence-1);
+  --color-presence-2: var(--presence-2);
+  --color-presence-3: var(--presence-3);
+  --color-presence-4: var(--presence-4);
+  --color-presence-5: var(--presence-5);
+  --color-presence-6: var(--presence-6);
+  --color-text-on-presence: var(--text-on-presence);
   --text-display-64: 64px;
   --text-display-64--line-height: 1.08;
   --text-display-64--letter-spacing: -0.02em;

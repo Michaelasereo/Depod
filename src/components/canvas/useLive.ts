@@ -10,6 +10,10 @@ type Me = { id: string; name: string };
 type Presence = { userId: string; name: string; tile: string | null; at: number };
 
 const ACTIVE_MS = 10_000;
+const CURSOR_MS = 8_000;
+const SEND_MS = 50;
+
+export type Cursor = { userId: string; name: string; x: number; y: number; at: number };
 
 /**
  * 42 Someone else is editing, and live updates: other people's bento changes and new images arrive
@@ -22,6 +26,7 @@ export function useLive({
   me,
   onDoc,
   onImage,
+  onReaction,
 }: {
   enabled: boolean;
   bentoId?: string;
@@ -29,14 +34,20 @@ export function useLive({
   me?: Me;
   onDoc: (doc: BentoDoc) => void;
   onImage?: (img: CanvasImage) => void;
+  /** Someone else reacted or voted (or took it back) on a board. */
+  onReaction?: (r: { on: boolean; boardId: string; emoji: string; userId: string }) => void;
 }) {
   const channel = useRef<RealtimeChannel | null>(null);
   const lastSaved = useRef<string>("");
   const [others, setOthers] = useState<Presence[]>([]);
   const [now, setNow] = useState(0);
+  const [cursorMap, setCursorMap] = useState<Record<string, Cursor>>({});
+  const lastSent = useRef(0);
   const onDocRef = useRef(onDoc);
   const onImageRef = useRef(onImage);
+  const onReactionRef = useRef(onReaction);
   useEffect(() => {
+    onReactionRef.current = onReaction;
     onDocRef.current = onDoc;
     onImageRef.current = onImage;
   });
@@ -58,6 +69,11 @@ export function useLive({
         const { data } = await sb.storage.from("images").createSignedUrl(r.file_path, 60 * 60 * 6);
         if (data?.signedUrl) onImageRef.current?.({ id: r.id, url: data.signedUrl, width: r.width, height: r.height, name: r.name ?? "Image", addedAt: r.created_at });
       });
+    ch.on("postgres_changes", { event: "*", schema: "public", table: "reactions" }, (p) => {
+      const row = (p.eventType === "DELETE" ? p.old : p.new) as { moodboard_id?: string; user_id?: string; emoji?: string };
+      if (!row.moodboard_id || !row.user_id || !row.emoji || row.user_id === me.id) return;
+      onReactionRef.current?.({ on: p.eventType !== "DELETE", boardId: row.moodboard_id, emoji: row.emoji, userId: row.user_id });
+    });
     ch.on("presence", { event: "sync" }, () => {
       const state = ch.presenceState<Presence>();
       setNow(Date.now());
@@ -68,11 +84,16 @@ export function useLive({
           .filter(Boolean),
       );
     });
+    ch.on("broadcast", { event: "cursor" }, ({ payload }) => {
+      const c = payload as Omit<Cursor, "at">;
+      if (!c || c.userId === me.id) return;
+      setCursorMap((m) => ({ ...m, [c.userId]: { ...c, at: Date.now() } }));
+    });
     ch.subscribe((status) => {
       if (status === "SUBSCRIBED") ch.track({ userId: me.id, name: me.name, tile: null, at: 0 });
     });
     channel.current = ch;
-    const tick = setInterval(() => setNow(Date.now()), 4000);
+    const tick = setInterval(() => setNow(Date.now()), 2000);
     return () => {
       clearInterval(tick);
       channel.current = null;
@@ -89,8 +110,22 @@ export function useLive({
     [me],
   );
 
+  /** World coordinates of this person's pointer. Sent at most every 50 ms; null when it leaves the canvas. */
+  const moveCursor = useCallback(
+    (pos: { x: number; y: number } | null) => {
+      if (!me || !channel.current) return;
+      const t = Date.now();
+      if (pos && t - lastSent.current < SEND_MS) return;
+      lastSent.current = t;
+      channel.current.send({ type: "broadcast", event: "cursor", payload: { userId: me.id, name: me.name, x: pos?.x ?? -1, y: pos?.y ?? -1 } });
+    },
+    [me],
+  );
+
+  const here = new Set(others.map((o) => o.userId));
+  const cursors = Object.values(cursorMap).filter((c) => c.x >= 0 && here.has(c.userId) && now - c.at < CURSOR_MS);
   const active = others.filter((o) => o.at > 0 && now - o.at < ACTIVE_MS);
   const editing = new Map(active.filter((o) => o.tile).map((o) => [o.tile!, o.name.split(" ")[0]]));
   const label = active.length === 0 ? null : active.length === 1 ? `${active[0].name.split(" ")[0]} is editing` : `${active.length} people are editing`;
-  return { saved, editing, label, here: others.length };
+  return { saved, editing, label, here: others.length, people: others.map((o) => ({ id: o.userId, name: o.name })), cursors, moveCursor };
 }

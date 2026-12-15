@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { LinkButton } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/display";
 import { Icon } from "@/components/icon/Icon";
 import { Wordmark } from "@/components/brand/Logo";
 import { FaqItem, FeatureItem } from "@/components/site/site";
 import { TryBoard } from "@/components/try/TryBoard";
 import { EmailMeTheLink } from "./EmailMeTheLink";
 import { BuildWithTaste } from "./BuildWithTaste";
+import { DecideTogether } from "./DecideTogether";
 import { homeFaq } from "@/content/site";
 
 export const metadata: Metadata = {
@@ -157,26 +157,7 @@ export default function MarketingHome() {
       </section>
 
       {/* Teams */}
-      <section className="mx-auto grid max-w-[1280px] items-center gap-12 px-5 pb-28 md:grid-cols-[480px_1fr] md:px-20">
-        <div className="flex flex-col gap-5">
-          <span className="text-caption-12 text-text-tertiary">For teams</span>
-          <h2 className="text-[28px] font-medium leading-tight tracking-[-0.02em] text-text-primary md:text-[48px]">Pick a direction together.</h2>
-          <p className="text-body-15 text-text-secondary">
-            Comment on a single tile, react to vote between moodboards, then lock the project bento as the chosen direction. History keeps every version.
-          </p>
-          <ul className="flex flex-col gap-3">
-            {["Comments on tiles, with replies", "Reactions to vote", "Lock the direction, keep history"].map((t) => (
-              <li key={t} className="flex items-center gap-2 text-body-15 text-text-primary">
-                <Icon name="check" size={16} /> {t}
-              </li>
-            ))}
-          </ul>
-          <div>
-            <LinkButton href="/sign-in?next=/new-team">Start a Team trial</LinkButton>
-          </div>
-        </div>
-        <ProjectPicture />
-      </section>
+      <DecideTogether />
 
       {/* Enterprise */}
       <section className="px-5 pb-28 md:px-20">
@@ -218,56 +199,5 @@ export default function MarketingHome() {
         </div>
       </section>
     </main>
-  );
-}
-
-/* The project canvas with a locked direction, drawn small (not interactive). */
-function ProjectPicture() {
-  const boards: Array<[string, string[]]> = [
-    ["Warm and editorial", [C.sand, C.forest, C.rust, C.mustard]],
-    ["Bold and graphic", [C.mustard, C.slate, C.coral, C.plum]],
-    ["Quiet minimal", [C.plum, C.cream, C.slate, C.sand]],
-    ["Photography", [C.sand, C.forest, C.rust, C.mustard]],
-  ];
-  return (
-    <div aria-hidden className="rounded-[28px] bg-bg-subtle p-6">
-      <div className="grid grid-cols-[1fr_1fr_1.1fr] gap-3 rounded-2xl bg-bg-canvas p-4">
-        {boards.slice(0, 2).map(([name, cs]) => (
-          <Board key={name} name={name} cs={cs} />
-        ))}
-        <div className="row-span-2 flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] text-text-secondary">Project bento</span>
-            <Badge type="inverse" icon="lock">
-              Direction
-            </Badge>
-          </div>
-          <div className="grid flex-1 grid-cols-2 grid-rows-3 gap-1.5 rounded-xl border-2 border-border-focus bg-bg-surface p-1.5">
-            <span className="row-span-2 rounded-lg" style={{ background: C.sand }} />
-            <span className="rounded-lg" style={{ background: C.rust }} />
-            <span className="rounded-lg" style={{ background: C.sage }} />
-            <span className="rounded-lg" style={{ background: C.rose }} />
-            <span className="rounded-lg" style={{ background: C.forest }} />
-          </div>
-          <span className="text-[10px] text-text-tertiary">Locked · 26 Nov</span>
-        </div>
-        {boards.slice(2).map(([name, cs]) => (
-          <Board key={name} name={name} cs={cs} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Board({ name, cs }: { name: string; cs: string[] }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-[10px] text-text-secondary">{name}</span>
-      <div className="grid aspect-[4/3] grid-cols-2 grid-rows-2 gap-1 rounded-lg bg-bg-surface p-1">
-        {cs.map((c, i) => (
-          <span key={i} className="rounded" style={{ background: c }} />
-        ))}
-      </div>
-    </div>
   );
 }

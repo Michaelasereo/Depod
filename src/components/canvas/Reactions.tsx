@@ -40,10 +40,34 @@ export function ReactionBar({
     return () => window.removeEventListener("pointerdown", close);
   }, [picker]);
 
+  const voters = rows.filter((x) => x.emoji === "vote").map((x) => x.userId);
+  const voted = voters.includes(me);
   const groups = REACTIONS.map((r) => ({ ...r, users: rows.filter((x) => x.emoji === r.key).map((x) => x.userId) })).filter((g) => g.users.length);
 
   return (
     <div ref={ref} className="relative flex items-center gap-1.5" onPointerDown={(e) => e.stopPropagation()}>
+      {(voters.length > 0 || canReact) && (
+        <span className="group/v relative">
+          <button
+            type="button"
+            aria-pressed={voted}
+            aria-label={voted ? "Remove your vote" : "Vote for this board"}
+            disabled={!canReact}
+            onClick={() => onToggle("vote", !voted)}
+            className={cn(
+              "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-label-13",
+              voted ? "border-action-primary bg-action-primary text-action-on-primary" : "border-border-default bg-bg-surface text-text-primary hover:bg-bg-hover",
+            )}
+          >
+            {voters.length === 0 ? "Vote" : `${voters.length} ${voters.length === 1 ? "vote" : "votes"}`}
+          </button>
+          {voters.length > 0 && (
+            <span className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-bg-inverse px-2.5 py-1.5 text-caption-12 text-text-inverse group-hover/v:block">
+              {whoReacted(voters.map((u) => (u === me ? "You" : nameOf(u).split(" ")[0])))}
+            </span>
+          )}
+        </span>
+      )}
       {groups.map((g) => {
         const mine = g.users.includes(me);
         return (
