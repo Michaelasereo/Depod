@@ -3,10 +3,10 @@
 import { useActionState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/controls";
-import { sendSignInLink, signInWithGoogle } from "../actions";
+import { sendSignInCode, signInWithGoogle } from "../actions";
 
 export function SignInForm({ next, googleError }: { next?: string; googleError?: boolean }) {
-  const [state, action, pending] = useActionState(sendSignInLink, undefined);
+  const [state, action, pending] = useActionState(sendSignInCode, undefined);
   return (
     <>
       <form action={signInWithGoogle}>
@@ -26,7 +26,7 @@ export function SignInForm({ next, googleError }: { next?: string; googleError?:
         <Input name="email" type="email" autoComplete="email" placeholder="you@studio.co" aria-label="Email" required error={!!state?.error} />
         {state?.error && <p className="-mt-2 text-caption-12 text-text-danger">{state.error}</p>}
         <Button htmlType="submit" fullWidth disabled={pending}>
-          Email me a sign-in link
+          Email me a code
         </Button>
       </form>
     </>
