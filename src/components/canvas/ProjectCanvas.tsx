@@ -21,7 +21,9 @@ import type { CanvasImage, DirectionVersion, ProjectApi, ProjectBoard, ProjectDa
 import { ReactionBar } from "./Reactions";
 import { CommentsPanel, type Target } from "./CommentsPanel";
 import { useComments } from "./useComments";
+import { initialsOf } from "@/lib/format";
 import { useLive } from "./useLive";
+import { LiveCursors } from "./LiveCursors";
 import { Modal } from "../ui/overlays";
 import { Scrim } from "./dialogs";
 import { Icon } from "../icon/Icon";
@@ -153,7 +155,19 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
   const boardOf = useMemo(() => new Map(data.boards.flatMap((b) => b.images.map((i) => [i.id, b.name] as const))), [data.boards]);
   const inBento = useMemo(() => new Set(doc.tiles.map((t) => t.imageId)), [doc.tiles]);
 
-  const live = useLive({ enabled: collab, bentoId: data.bentoId, me: data.me, onDoc: setDoc });
+  const live = useLive({
+    enabled: collab,
+    bentoId: data.bentoId,
+    me: data.me,
+    onDoc: setDoc,
+    onReaction: (r) => {
+      if (!data.boards.some((b) => b.id === r.boardId)) return;
+      setReactions((list) => {
+        const rest = list.filter((x) => !(x.boardId === r.boardId && x.emoji === r.emoji && x.userId === r.userId));
+        return r.on ? [...rest, { boardId: r.boardId, emoji: r.emoji, userId: r.userId }] : rest;
+      });
+    },
+  });
   const liveSaved = live.saved;
   useEffect(() => {
     if (!collab) return;
@@ -311,7 +325,18 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
           />
         </div>
       ) : (
-        <div ref={viewportRef} className={cn("absolute inset-0", grab && "cursor-grab", panning && "cursor-grabbing")} {...handlers}>
+        <div
+          ref={viewportRef}
+          className={cn("absolute inset-0", grab && "cursor-grab", panning && "cursor-grabbing")}
+          {...handlers}
+          onPointerMove={(e) => {
+            handlers.onPointerMove(e);
+            if (!collab) return;
+            const r = e.currentTarget.getBoundingClientRect();
+            live.moveCursor({ x: (e.clientX - r.left - view.x) / view.zoom, y: (e.clientY - r.top - view.y) / view.zoom });
+          }}
+          onPointerLeave={() => collab && live.moveCursor(null)}
+        >
           <div
             className="absolute left-0 top-0 origin-top-left"
             style={{
@@ -321,6 +346,7 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
               pointerEvents: grab ? "none" : undefined,
             }}
           >
+            {collab && <LiveCursors cursors={live.cursors} zoom={view.zoom} />}
             <div className="absolute flex gap-5" style={{ left: LEFT, top: TOP }}>
               {cols.map((list, i) => (
                 <div key={i} className="flex flex-col gap-5">
@@ -450,7 +476,11 @@ export function ProjectCanvas({ data, api, shared }: { data: ProjectData; api: P
           <SharedNavRight signedIn={shared.signedIn} initials={shared.initials} signInHref={shared.signInHref} />
         ) : (
           <CanvasNavRight
-            people={data.people}
+            people={
+              collab && live.people.length
+                ? [{ initials: initialsOf(data.me!.name), name: data.me!.name }, ...live.people.map((p) => ({ initials: initialsOf(p.name), name: p.name }))]
+                : data.people
+            }
             secondaryLabel="Share"
             onSecondary={() => setDialog("share")}
             leading={
