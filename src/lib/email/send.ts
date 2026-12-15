@@ -5,9 +5,15 @@ import { siteUrl } from "../env";
  * Transactional email through Resend. Copy follows the Figma "9 · Emails" frames (60g, 60h, 60i).
  * Without RESEND_API_KEY (local and early previews) the email is printed to the server log instead.
  */
-type Mail = { to: string; subject: string; html: string; text: string };
+type Mail = { to: string; subject: string; html: string; text: string; sender?: "billing" };
 
-export async function sendEmail(mail: Mail) {
+/** Billing emails (receipts, failed payments, trial ending) can come from their own address. Without EMAIL_FROM_BILLING they use the main sender. */
+function fromAddress(sender?: Mail["sender"]) {
+  const main = process.env.EMAIL_FROM ?? "Depod <hello@depod.cc>";
+  return sender === "billing" ? (process.env.EMAIL_FROM_BILLING ?? main) : main;
+}
+
+export async function sendEmail({ sender, ...mail }: Mail) {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.log(`[email] to=${mail.to} subject="${mail.subject}"\n${mail.text}`);
@@ -16,7 +22,7 @@ export async function sendEmail(mail: Mail) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM ?? "Depod <hello@depod.app>", ...mail }),
+    body: JSON.stringify({ from: fromAddress(sender), ...mail }),
   });
   if (!res.ok) console.error(`[email] Resend failed ${res.status}: ${await res.text()}`);
 }
@@ -161,6 +167,7 @@ export function paymentReceiptEmail(
   ].join("");
   return {
     to,
+    sender: "billing",
     subject: `Your Depod receipt for ${month}`,
     html: shell(
       "Payment received",
@@ -178,6 +185,7 @@ export function paymentFailedEmail(to: string, f: { workspace: string; card?: st
   const body = `We couldn't charge ${f.card ? `the ${f.card}` : "your card"} for ${f.workspace}. Update your card by ${by} to keep editing. After that the workspace becomes read-only until payment works. Nothing is deleted.`;
   return {
     to,
+    sender: "billing",
     subject: "Your Depod payment didn't go through",
     html: shell("Your payment didn't go through", p(esc(body)) + button(f.url, "Update card")),
     text: `${body}\nUpdate card: ${f.url}`,
@@ -188,7 +196,7 @@ export function paymentFailedEmail(to: string, f: { workspace: string; card?: st
 export function trialEndingEmail(to: string, t: { workspace: string; days: number; url: string }): Mail {
   const title = `Your Team trial ends in ${t.days} day${t.days === 1 ? "" : "s"}`;
   const body = `Choose a plan to keep roles, comments, reactions and the locked direction for ${t.workspace}. If you don't, the workspace moves to Free and anything above Free limits becomes read-only.`;
-  return { to, subject: title, html: shell(title, p(esc(body)) + button(t.url, "Choose a plan")), text: `${title}.\n${body}\nChoose a plan: ${t.url}` };
+  return { to, sender: "billing", subject: title, html: shell(title, p(esc(body)) + button(t.url, "Choose a plan")), text: `${title}.\n${body}\nChoose a plan: ${t.url}` };
 }
 
 /** M2: someone on a phone asks for the link to open on a computer. */
