@@ -1,5 +1,6 @@
 "use server";
 
+import { needsConfirm } from "@/lib/security/confirm";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -66,6 +67,8 @@ export async function rewriteBrief(target: Target): Promise<{ ok: boolean }> {
 /* 64b / 64c Access keys. Created by the server so only the hash is stored; the key is returned once. */
 export async function createAccessKey(name: string): Promise<{ ok: true; key: string } | { ok: false; error: string }> {
   const { user } = await me();
+  const gate = await needsConfirm(user.id);
+  if (gate) return gate;
   const clean = name.trim().slice(0, 60);
   if (!clean) return { ok: false, error: "Give the key a name." };
   const db = supabaseAdmin();

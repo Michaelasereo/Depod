@@ -10,6 +10,7 @@ import { EmptyState, Modal } from "@/components/ui/overlays";
 import { Overlay } from "@/components/app/moodboard-dialogs";
 import type { Plan } from "@/lib/data/plans";
 import { cancelPlan, keepPlan, updateCard } from "./actions";
+import { useConfirmGuard } from "@/components/security/ConfirmProvider";
 
 type Ws = {
   id: string;
@@ -42,6 +43,7 @@ export function BillingClient({
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
+  const guard = useConfirmGuard();
 
   if (view === "not_owner")
     return (
@@ -69,7 +71,8 @@ export function BillingClient({
   const newCard = () =>
     start(async () => {
       setError(undefined);
-      const r = await updateCard(ws.id);
+      const r = await guard(() => updateCard(ws.id));
+      if (!r.ok && r.error === "confirm") return;
       if (!r.ok)
         return setError(r.error === "not_configured" ? "Payments aren't switched on yet. Try again soon." : "We couldn't open the card form. Try again.");
       window.location.assign(r.url);
@@ -160,8 +163,9 @@ export function BillingClient({
             primaryDisabled={pending}
             onPrimary={() =>
               start(async () => {
-                await cancelPlan(ws.id);
+                const r = await guard(() => cancelPlan(ws.id));
                 setCancelling(false);
+                if (!r.ok) return;
                 router.push("/settings/plans");
               })
             }

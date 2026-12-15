@@ -12,6 +12,7 @@ import { Scrim } from "./dialogs";
 import type { ShareApi, ShareState } from "./types";
 import { sharePeople } from "@/app/share/actions";
 import { changeRole, inviteMembers } from "@/app/workspace/actions";
+import { useConfirmGuard } from "@/components/security/ConfirmProvider";
 
 type Person = { userId: string; role: "owner" | "editor" | "viewer"; email: string; name: string; you: boolean };
 type People = { personal: boolean; isOwner: boolean; people: Person[] };
@@ -38,6 +39,7 @@ export function ShareDialog({
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const guard = useConfirmGuard();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string>();
   const [note, setNote] = useState<string>();
@@ -92,7 +94,8 @@ export function ShareDialog({
   const setRole = async (p: Person, role: Person["role"]) => {
     setRoleMenu(null);
     if (!ws || role === p.role) return;
-    const r = await changeRole(ws, p.userId, role);
+    const r = await guard(() => changeRole(ws, p.userId, role));
+    if (!r.ok && r.error === "confirm") return;
     if (!r.ok) return setError(r.error === "last_owner" ? "Make someone else owner first." : r.error === "seat_limit" ? "No paid seats left." : "Only owners can change roles.");
     setPeople((list) => list && { ...list, people: list.people.map((x) => (x.userId === p.userId ? { ...x, role } : x)) });
   };

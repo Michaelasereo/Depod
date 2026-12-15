@@ -11,6 +11,7 @@ import { Icon } from "@/components/icon/Icon";
 import { cn } from "@/lib/cn";
 import { PRICES, type Interval, type Plan } from "@/lib/data/plans";
 import { moveToFree, startCheckout } from "../billing/actions";
+import { useConfirmGuard } from "@/components/security/ConfirmProvider";
 
 type Ws = {
   id: string;
@@ -48,6 +49,7 @@ export function PlansClient({ ws, members, boards, payments }: { ws: Ws; members
   const [choosing, setChoosing] = useState(false);
   const [keep, setKeep] = useState<string[]>(boards.slice(0, 3).map((b) => b.id));
   const [pending, start] = useTransition();
+  const guard = useConfirmGuard();
 
   const price = (id: "free" | "pro" | "team") => (id === "free" ? 0 : PRICES[id][interval] / 100);
   const per = (id: "free" | "pro" | "team") => (id === "team" ? `per member a ${interval}` : `a ${interval}`);
@@ -63,10 +65,13 @@ export function PlansClient({ ws, members, boards, payments }: { ws: Ws; members
   const toFree = () => {
     if (boards.length > 3) return setChoosing(true);
     start(async () => {
-      const r = await moveToFree(
-        ws.id,
-        boards.map((b) => b.id),
+      const r = await guard(() =>
+        moveToFree(
+          ws.id,
+          boards.map((b) => b.id),
+        ),
       );
+      if (!r.ok && r.error === "confirm") return;
       if (!r.ok) return setError(ERRORS[r.error] ?? ERRORS.failed);
       router.refresh();
     });
@@ -188,7 +193,8 @@ export function PlansClient({ ws, members, boards, payments }: { ws: Ws; members
             primaryDisabled={pending || keep.length !== 3}
             onPrimary={() =>
               start(async () => {
-                const r = await moveToFree(ws.id, keep);
+                const r = await guard(() => moveToFree(ws.id, keep));
+                if (!r.ok && r.error === "confirm") return;
                 if (!r.ok) return setError(ERRORS[r.error] ?? ERRORS.failed);
                 setChoosing(false);
                 router.refresh();

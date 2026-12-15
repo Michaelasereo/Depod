@@ -10,6 +10,7 @@ import { siteUrl } from "@/lib/env";
 import { AFTER_SIGN_IN, finishSecondStep, sendEmailCode } from "@/lib/security/flow";
 import { lockedUntil, redeemRecoveryCode, verifyEmailCode, recordFailure, clearFailures } from "@/lib/security/codes";
 import { clearStep } from "@/lib/security/device";
+import { clearConfirmed } from "@/lib/security/confirm";
 
 export type FormState = { error?: string; sent?: boolean } | undefined;
 
@@ -139,5 +140,6 @@ export async function signOut() {
   const supabase = await supabaseServer();
   await supabase.auth.signOut({ scope: "local" });
   await clearStep();
+  await clearConfirmed();
   redirect("/sign-in");
 }

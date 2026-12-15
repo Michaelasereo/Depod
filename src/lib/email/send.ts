@@ -56,6 +56,22 @@ export function codeEmail(to: string, code: string): Mail {
   };
 }
 
+/** Confirm it's you: the code for an important action (60g layout). */
+export function confirmCodeEmail(to: string, code: string): Mail {
+  const spaced = `${code.slice(0, 3)} ${code.slice(3)}`;
+  return {
+    to,
+    subject: `Your Depod code: ${spaced}`,
+    html: shell(
+      "Confirm it's you",
+      p("Enter this code in Depod to confirm a change to your account. It expires in 10 minutes.") +
+        `<p style="margin:8px 0 24px;font-size:32px;font-weight:500;letter-spacing:4px">${spaced}</p>` +
+        p("Didn't ask for this? Ignore this email and nothing changes. If you keep getting codes you didn't ask for, sign out everywhere in Security settings."),
+    ),
+    text: `Confirm it's you. Your code: ${spaced}\nEnter it in Depod to confirm a change to your account. It expires in 10 minutes.\nDidn't ask for this? Ignore this email and nothing changes.`,
+  };
+}
+
 type SignIn = { device: string; browser: string; city: string | null; country: string | null; ip: string | null; at: Date };
 
 /** 60h New sign-in alert. */

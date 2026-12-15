@@ -4,6 +4,7 @@ import { supabaseAdmin } from "../supabase/admin";
 import { codeEmail, sendEmail, signInAlertEmail } from "../email/send";
 import { issueEmailCode } from "./codes";
 import { deviceToken, markStepDone, requestDetails, sha256, stepSessionId } from "./device";
+import { markConfirmed } from "./confirm";
 
 /*
  * The second step after Supabase sign-in (PRD → Security):
@@ -110,6 +111,8 @@ export async function finishSecondStep(trust: boolean) {
   if (isNewDevice) patch.alerted_at = new Date().toISOString();
   if (Object.keys(patch).length) await db.from("sessions").update(patch).eq("id", session.id);
   await markStepDone(user.id, session.id);
+  // They just proved it's them: no second code for the next 15 minutes.
+  await markConfirmed(user.id);
   // A brand-new account's first device isn't "someone else"; alert from the second device on.
   const { count } = await db.from("sessions").select("id", { count: "exact", head: true }).eq("user_id", user.id);
   if (isNewDevice && (count ?? 0) > 1 && user.email) {

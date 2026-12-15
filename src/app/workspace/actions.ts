@@ -8,6 +8,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { currentWorkspace, displayName, WS_COOKIE, type Role } from "@/lib/data/workspace";
 import { origin } from "@/lib/data/share";
 import { inviteEmail, sendEmail } from "@/lib/email/send";
+import { needsConfirm } from "@/lib/security/confirm";
 
 /*
  * Phase 5a: workspaces, members and invites.
@@ -115,7 +116,13 @@ export async function revokeInvite(id: string): Promise<Result> {
 
 /** 49a: owners change roles. The last owner can't step down (the trigger says so). */
 export async function changeRole(workspaceId: string, userId: string, role: Role): Promise<Result> {
-  const { supabase } = await me();
+  const { supabase, user } = await me();
+  // Making someone an owner, or stepping an owner down, needs a fresh code. Editor and Viewer changes don't.
+  const { data: current } = await supabase.from("members").select("role").eq("workspace_id", workspaceId).eq("user_id", userId).maybeSingle();
+  if (role === "owner" || current?.role === "owner") {
+    const gate = await needsConfirm(user.id);
+    if (gate) return gate;
+  }
   const { data, error } = await supabase.from("members").update({ role }).eq("workspace_id", workspaceId).eq("user_id", userId).select("user_id");
   revalidatePath("/settings/members");
   if (error) return { ok: false, error: errorOf(error.message) };
@@ -124,7 +131,9 @@ export async function changeRole(workspaceId: string, userId: string, role: Role
 
 /** 49b: owners remove someone. What they added stays. */
 export async function removeMember(workspaceId: string, userId: string): Promise<Result> {
-  const { supabase } = await me();
+  const { supabase, user } = await me();
+  const gate = await needsConfirm(user.id);
+  if (gate) return gate;
   const { data, error } = await supabase.from("members").delete().eq("workspace_id", workspaceId).eq("user_id", userId).select("user_id");
   revalidatePath("/settings/members");
   if (error) return { ok: false, error: errorOf(error.message) };
