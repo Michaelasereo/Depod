@@ -3,6 +3,9 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { codeEmail, sendEmail } from "@/lib/email/send";
+import { callerAddress, hitLimits, waitText } from "@/lib/rate-limit";
 import { siteUrl } from "@/lib/env";
 import { AFTER_SIGN_IN, finishSecondStep, sendEmailCode } from "@/lib/security/flow";
 import { lockedUntil, redeemRecoveryCode, verifyEmailCode, recordFailure, clearFailures } from "@/lib/security/codes";
@@ -30,22 +33,47 @@ export async function signInWithGoogle(formData: FormData) {
   redirect(data.url);
 }
 
-export async function sendSignInLink(_: FormState, formData: FormData): Promise<FormState> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email address." };
-  const next = safeNext(formData.get("next"));
-  const supabase = await supabaseServer();
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}`, shouldCreateUser: true },
-  });
-  if (error) return { error: error.status === 429 ? "Too many links sent. Wait a minute and try again." : "We couldn't send the link. Try again." };
-  redirect(`/sign-in/check-email?email=${encodeURIComponent(email)}`);
+/*
+ * Email sign-in and sign-up by 6-digit code. Supabase makes the code (generateLink does not send anything);
+ * Depod sends it through Resend in the Depod code email (60g). Typing it in signs the person in, or creates their account.
+ */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+async function issueSignInCode(email: string): Promise<FormState> {
+  if (!EMAIL_RE.test(email)) return { error: "Enter a valid email address." };
+  const retry = await hitLimits([`code:e:${email}`, `code:ip:${await callerAddress()}`], [5, 20], 600);
+  if (retry > 0) return { error: `Too many codes sent. Try again in ${waitText(retry)}.` };
+  const { data, error } = await supabaseAdmin().auth.admin.generateLink({ type: "magiclink", email });
+  const code = data?.properties?.email_otp;
+  if (error || !code) return { error: "We couldn't send the code. Try again." };
+  await sendEmail(codeEmail(email, code));
+  return { sent: true };
 }
 
-export async function resendSignInLink(_: FormState, formData: FormData): Promise<FormState> {
-  const res = await sendSignInLink(undefined, formData);
-  return res ?? { sent: true };
+export async function sendSignInCode(_: FormState, formData: FormData): Promise<FormState> {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const res = await issueSignInCode(email);
+  if (res?.error) return res;
+  const next = safeNext(formData.get("next"));
+  const nextParam = next === AFTER_SIGN_IN ? "" : `&next=${encodeURIComponent(next)}`;
+  redirect(`/sign-in/check-email?email=${encodeURIComponent(email)}${nextParam}`);
+}
+
+export async function resendSignInCode(_: FormState, formData: FormData): Promise<FormState> {
+  return issueSignInCode(String(formData.get("email") ?? "").trim().toLowerCase());
+}
+
+export async function verifySignInCode(_: FormState, formData: FormData): Promise<FormState> {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const code = String(formData.get("code") ?? "");
+  if (!EMAIL_RE.test(email)) redirect("/sign-in");
+  if (code.length !== 6) return { error: "Enter all 6 digits." };
+  const retry = await hitLimits([`vcode:e:${email}`, `vcode:ip:${await callerAddress()}`], [10, 40], 900);
+  if (retry > 0) return { error: `Too many wrong codes. Try again in ${waitText(retry)}.` };
+  const supabase = await supabaseServer();
+  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
+  if (error) return { error: "That code isn't right, or it has expired. Check the email or send a new code." };
+  redirect(`/auth/continue?next=${encodeURIComponent(safeNext(formData.get("next")))}`);
 }
 
 const lockMessage = (iso?: string) => {

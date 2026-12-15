@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Sign in · Depod" };
 export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   return (
     <AuthShell>
-      <AuthCard title="Sign in to Depod" body="Use Google, or get a sign-in link by email. New here? The same link creates your account.">
+      <AuthCard title="Sign in to Depod" body="Use Google, or get a sign-in code by email. New here? The same code creates your account.">
         <Suspense>
           <Form searchParams={searchParams} />
         </Suspense>
