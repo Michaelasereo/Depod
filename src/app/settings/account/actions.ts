@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { verifiedUser } from "@/lib/security/flow";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { WS_COOKIE } from "@/lib/data/workspace";
+import { needsConfirm } from "@/lib/security/confirm";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -40,6 +41,8 @@ export async function updatePreferences(patch: { theme?: "light" | "dark" | "sys
  */
 export async function deleteAccount(confirmEmail: string): Promise<Result> {
   const { user } = await me();
+  const gate = await needsConfirm(user.id);
+  if (gate) return gate;
   if (!user.email || confirmEmail.trim().toLowerCase() !== user.email.toLowerCase()) return { ok: false, error: "email" };
   const admin = supabaseAdmin();
 

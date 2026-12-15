@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/controls";
 import { Modal } from "@/components/ui/overlays";
 import { CodeInput } from "@/components/auth/CodeInput";
 import { confirmAuthenticator, removeAuthenticator, renewRecoveryCodes, signOutDevice, startAuthenticator } from "./actions";
+import { useConfirmGuard } from "@/components/security/ConfirmProvider";
 
 function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
@@ -69,6 +70,7 @@ type Setup = { factorId: string; qr: string; secret: string };
 
 /* 61a/61b row, with 63a–63d. */
 export function AuthenticatorRow({ on, detail }: { on: boolean; detail?: string }) {
+  const guard = useConfirmGuard();
   const [pending, start] = useTransition();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [stepTwo, setStepTwo] = useState(false);
@@ -104,7 +106,12 @@ export function AuthenticatorRow({ on, detail }: { on: boolean; detail?: string 
             variant="secondary"
             size="small"
             disabled={pending}
-            onClick={() => start(async () => setCodes({ list: (await renewRecoveryCodes()).codes, step: false }))}
+            onClick={() =>
+              start(async () => {
+                const r = await guard(() => renewRecoveryCodes());
+                if ("codes" in r) setCodes({ list: r.codes, step: false });
+              })
+            }
           >
             Recovery codes
           </Button>

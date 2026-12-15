@@ -10,6 +10,7 @@ import { Avatar, Badge, Toast } from "@/components/ui/display";
 import { EmptyState, Menu, MenuDivider, MenuItem, Modal } from "@/components/ui/overlays";
 import { Overlay } from "@/components/app/moodboard-dialogs";
 import { changeRole, inviteMembers, removeMember, revokeInvite } from "@/app/workspace/actions";
+import { useConfirmGuard } from "@/components/security/ConfirmProvider";
 
 export type MemberRow = { userId: string; role: "owner" | "editor" | "viewer"; email: string; name: string; you: boolean };
 export type InviteRow = { id: string; email: string; role: "editor" | "viewer"; expires_at: string };
@@ -45,6 +46,7 @@ export function MembersClient({
   >(null);
   const [toast, setToast] = useState<string | null>(skipped.length ? `Couldn't invite ${skipped.join(", ")}. Check the addresses and try again.` : null);
   const [pending, start] = useTransition();
+  const guard = useConfirmGuard();
 
   useEffect(() => {
     if (!toast) return;
@@ -70,7 +72,8 @@ export function MembersClient({
     setMenu(null);
     if (role === m.role) return;
     start(async () => {
-      const r = await changeRole(workspaceId, m.userId, role);
+      const r = await guard(() => changeRole(workspaceId, m.userId, role));
+      if (!r.ok && r.error === "confirm") return;
       if (!r.ok)
         setToast(
           r.error === "last_owner"
@@ -249,8 +252,9 @@ export function MembersClient({
             primaryVariant="danger"
             onPrimary={() =>
               start(async () => {
-                const r = await removeMember(workspaceId, dialog.m.userId);
+                const r = await guard(() => removeMember(workspaceId, dialog.m.userId));
                 setDialog(null);
+                if (!r.ok && r.error === "confirm") return;
                 if (!r.ok) setToast(r.error === "last_owner" ? "Make someone else owner first." : "Only owners can remove people.");
                 router.refresh();
               })

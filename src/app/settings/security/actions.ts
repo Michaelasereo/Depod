@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { verifiedUser } from "@/lib/security/flow";
 import { clearFailures, lockedUntil, newRecoveryCodes, recordFailure, redeemRecoveryCode } from "@/lib/security/codes";
 import { requestDetails } from "@/lib/security/device";
+import { needsConfirm } from "@/lib/security/confirm";
 import { securityChangeEmail, sendEmail } from "@/lib/email/send";
 
 async function me() {
@@ -49,8 +50,10 @@ export async function confirmAuthenticator(factorId: string, code: string): Prom
 }
 
 /** "Recovery codes" in 61b: replaces the codes with a fresh set. */
-export async function renewRecoveryCodes(): Promise<{ codes: string[] }> {
+export async function renewRecoveryCodes(): Promise<{ codes: string[] } | { ok: false; error: "confirm" }> {
   const { user } = await me();
+  const gate = await needsConfirm(user.id);
+  if (gate) return gate;
   const codes = await newRecoveryCodes(user.id);
   await notify(user.email, {
     title: "New recovery codes",

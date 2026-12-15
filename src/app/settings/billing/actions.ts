@@ -13,6 +13,8 @@ import { downgradeToFree, paidSeats, priceFor } from "@/lib/billing/apply";
 /* Phase 6: plans and billing. Only owners change billing; the writes go through the server key. */
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
+import { needsConfirm } from "@/lib/security/confirm";
+
 async function owner(workspaceId: string) {
   const v = await verifiedUser();
   if (!v) redirect("/auth/continue");
@@ -56,6 +58,8 @@ export async function startCheckout(workspaceId: string, plan: PaidPlan, interva
 export async function updateCard(workspaceId: string): Promise<Result<{ url: string }>> {
   const o = await owner(workspaceId);
   if (!o) return { ok: false, error: "owner_only" };
+  const gate = await needsConfirm(o.user.id);
+  if (gate) return gate;
   if (!paystackReady()) return { ok: false, error: "not_configured" };
   const plan = (o.ws.plan === "pro" ? "pro" : "team") as PaidPlan;
   const interval = (o.ws.billing_interval ?? "month") as Interval;
@@ -79,6 +83,8 @@ export async function updateCard(workspaceId: string): Promise<Result<{ url: str
 export async function cancelPlan(workspaceId: string): Promise<Result> {
   const o = await owner(workspaceId);
   if (!o) return { ok: false, error: "owner_only" };
+  const gate = await needsConfirm(o.user.id);
+  if (gate) return gate;
   await supabaseAdmin().from("workspaces").update({ cancel_at_period_end: true }).eq("id", workspaceId);
   done();
   return { ok: true };
@@ -99,6 +105,8 @@ export async function keepPlan(workspaceId: string): Promise<Result> {
 export async function moveToFree(workspaceId: string, keep: string[]): Promise<Result<{ now: boolean }>> {
   const o = await owner(workspaceId);
   if (!o) return { ok: false, error: "owner_only" };
+  const gate = await needsConfirm(o.user.id);
+  if (gate) return gate;
   const admin = supabaseAdmin();
   const { data: boards } = await admin.from("moodboards").select("id").eq("workspace_id", workspaceId).in("id", keep);
   const chosen = (boards ?? []).map((b) => b.id).slice(0, LIMITS.free.moodboards ?? 3);

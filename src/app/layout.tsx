@@ -4,6 +4,7 @@ import "./globals.css";
 import { themeScript } from "@/lib/theme";
 import { OfflineNotice } from "@/components/app/OfflineNotice";
 import { Analytics } from "@/components/app/Analytics";
+import { ConfirmProvider } from "@/components/security/ConfirmProvider";
 
 export const metadata: Metadata = {
   title: "Depod",
@@ -18,7 +19,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full">
-        {children}
+        <ConfirmProvider>{children}</ConfirmProvider>
         <OfflineNotice />
         <Suspense fallback={null}>
           <Analytics />

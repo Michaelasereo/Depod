@@ -8,6 +8,7 @@ import { Tooltip } from "@/components/ui/display";
 import { Modal } from "@/components/ui/overlays";
 import { Icon } from "@/components/icon/Icon";
 import { createAccessKey, disconnectAgent, revokeAccessKey, rewriteBrief, saveBrief, setAvailable } from "./actions";
+import { useConfirmGuard } from "@/components/security/ConfirmProvider";
 
 export type Brief = { status: "writing" | "ready" | "failed"; text: string; palette: string[]; edited: boolean; imageCount: number; writtenAt: string | null };
 export type AiRow = { kind: "moodboard" | "project"; id: string; name: string; detail: string; on: boolean; brief: Brief | null };
@@ -211,6 +212,7 @@ function Overlay({ children, onClose }: { children: React.ReactNode; onClose: ()
 
 /* 64a Access keys, with 64b Create an access key and 64c Copy your key now. */
 export function AccessKeys({ keys }: { keys: KeyRow[] }) {
+  const guard = useConfirmGuard();
   const router = useRouter();
   const [dialog, setDialog] = useState<"create" | { name: string; key: string } | null>(null);
   const [name, setName] = useState("");
@@ -265,8 +267,8 @@ export function AccessKeys({ keys }: { keys: KeyRow[] }) {
             onSubmit={(e) => {
               e.preventDefault();
               start(async () => {
-                const r = await createAccessKey(name);
-                if (!r.ok) return setError(r.error);
+                const r = await guard(() => createAccessKey(name));
+                if (!r.ok) return r.error === "confirm" ? undefined : setError(r.error);
                 setDialog({ name: name.trim(), key: r.key });
               });
             }}

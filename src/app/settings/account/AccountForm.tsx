@@ -11,6 +11,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { prepare } from "@/lib/upload/prepare";
 import { initialsOf } from "@/lib/format";
 import { deleteAccount, updateProfile } from "./actions";
+import { useConfirmGuard } from "@/components/security/ConfirmProvider";
 
 export function AccountForm({
   name,
@@ -35,6 +36,7 @@ export function AccountForm({
   const [deleting, setDeleting] = useState(false);
   const [typed, setTyped] = useState("");
   const [pending, start] = useTransition();
+  const guard = useConfirmGuard();
 
   const flash = (m: string) => {
     setSaved(m);
@@ -140,7 +142,8 @@ export function AccountForm({
             primaryDisabled={pending || typed.trim().toLowerCase() !== email.toLowerCase()}
             onPrimary={() =>
               start(async () => {
-                const r = await deleteAccount(typed);
+                const r = await guard(() => deleteAccount(typed));
+                if (!r.ok && r.error === "confirm") return;
                 if (!r.ok) {
                   setDeleting(false);
                   return setError(

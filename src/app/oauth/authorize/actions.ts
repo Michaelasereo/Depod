@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { verifiedUser } from "@/lib/security/flow";
 import { approve, checkAuthorize, errorRedirect } from "@/lib/mcp/oauth";
+import { needsConfirm } from "@/lib/security/confirm";
 
 async function origin() {
   const h = await headers();
@@ -20,6 +21,8 @@ export async function decide(params: Record<string, string>, allow: boolean): Pr
   if (check.kind === "error") return { url: check.url };
   const { client, redirectUri, challenge, state } = check.req;
   if (!allow) return { url: errorRedirect(redirectUri, "access_denied", state, "The person didn't allow access.") };
+  // Giving an app access to your moodboards needs a fresh code.
+  if (await needsConfirm(v.user.id)) return { error: "confirm" };
   const code = await approve(v.user.id, client, redirectUri, challenge);
   if (!code) return { error: "We couldn't connect the app. Try again." };
   const u = new URL(redirectUri);
