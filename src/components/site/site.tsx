@@ -71,6 +71,7 @@ const columns: Array<[string, Array<[string, string]>]> = [
     "Product",
     [
       ["Pricing", "/pricing"],
+      ["Connect your agent", "/connect"],
       ["Enterprise", "/enterprise"],
       ["Sign in", "/sign-in"],
     ],

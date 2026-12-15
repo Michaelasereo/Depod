@@ -6,11 +6,12 @@ import { Wordmark } from "@/components/brand/Logo";
 import { FaqItem, FeatureItem } from "@/components/site/site";
 import { TryBoard } from "@/components/try/TryBoard";
 import { EmailMeTheLink } from "./EmailMeTheLink";
+import { BuildWithTaste } from "./BuildWithTaste";
 import { homeFaq } from "@/content/site";
 
 export const metadata: Metadata = {
-  title: "Depod · Moodboards that arrange themselves",
-  description: "A canvas to collect references, build bentos, and choose a direction with your team.",
+  title: "Depod · Moodboarding for teams and AI agents",
+  description: "A canvas where your team collects references and chooses a direction, and your AI agents build from it.",
 };
 
 /* Placeholder image colours (they stand in for references in the hero chips and illustrations). */
@@ -44,7 +45,7 @@ const features: Array<[Parameters<typeof FeatureItem>[0]["icon"], string, string
   ["shuffle", "Shuffle and lock", "Try new arrangements; locked tiles stay put."],
   ["folder", "Projects", "Put moodboards side by side and build one project bento."],
   ["smile", "Comments and reactions", "Talk on a single tile and vote between directions."],
-  ["download", "Export and share", "A clean PNG, or a view-only link for clients."],
+  ["download", "Share with people and agents", "A clean PNG, a view-only link for clients, or a connection for your AI agents."],
 ];
 
 /* M1 Home (desktop) and M2 (phone). */
@@ -57,12 +58,14 @@ export default function MarketingHome() {
           <Wordmark className="h-4 w-auto text-text-primary" />
         </span>
         <h1 className="max-w-[1000px] text-[34px] font-medium leading-[1.25] tracking-[-0.02em] text-text-primary md:text-[56px]">
-          A canvas to <Chip c={C.sand} /> collect references, <Chip c={C.slate} /> build bentos, and <Chip c={C.coral} /> choose a direction with your team.
+          Moodboarding for <Chip c={C.sand} /> teams
+          <br className="hidden md:block" /> and <Chip c={C.slate} /> AI agents
         </h1>
+        <p className="max-w-[640px] text-title-17 text-text-secondary">Collect references, collaborate on direction, and build with taste.</p>
         <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row">
           <LinkButton href="/try">Try it free</LinkButton>
-          <LinkButton href="/pricing" variant="secondary" trailingIcon="arrow-right">
-            See plans
+          <LinkButton href="/connect" variant="secondary" trailingIcon="arrow-right">
+            Connect your agent
           </LinkButton>
         </div>
       </section>
@@ -93,12 +96,14 @@ export default function MarketingHome() {
         </div>
       </section>
 
+      <BuildWithTaste />
+
       {/* Problem */}
       <section className="flex flex-col items-center gap-3 px-5 pb-16 pt-28 text-left md:items-center md:pt-36 md:text-center">
         <p className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-text-tertiary md:text-[40px]">Moodboards used to take an afternoon.</p>
         <p className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-text-primary md:text-[40px]">Now they take a minute.</p>
         <p className="max-w-[640px] text-body-15 text-text-secondary">
-          Screenshots in one folder, Pinterest pins in another, and an hour lost lining them up by hand.
+          Screenshots in one folder, Pinterest pins in another, and an hour lost lining them up by hand. Then it&rsquo;s time to build, and the direction lives in someone&rsquo;s head.
         </p>
       </section>
 
@@ -203,12 +208,12 @@ export default function MarketingHome() {
       {/* Final call to action */}
       <section className="flex flex-col items-center gap-8 px-5 py-28 text-center">
         <h2 className="max-w-[1000px] text-[28px] font-medium leading-tight tracking-[-0.02em] text-text-primary md:text-[40px]">
-          A canvas to collect references, build bentos, and choose a direction with your team.
+          Collect references, collaborate on direction, and build with taste.
         </h2>
         <div className="flex gap-2">
           <LinkButton href="/try">Try it free</LinkButton>
-          <LinkButton href="/pricing" variant="secondary" trailingIcon="arrow-right">
-            See plans
+          <LinkButton href="/connect" variant="secondary" trailingIcon="arrow-right">
+            Connect your agent
           </LinkButton>
         </div>
       </section>

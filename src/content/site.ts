@@ -7,8 +7,16 @@ export const homeFaq: Array<[string, string]> = [
   ["Do I need an account to try it?", "No. Drop images on the demo above. You only sign up when you want to save or export."],
   [
     "Where are my images stored, and who can see them?",
-    "In private storage, inside your workspace. Only people in that workspace can see them, plus anyone you send a view-only link to. You can turn a link off at any time.",
+    "In private storage, inside your workspace. Only people in that workspace can see them, plus anyone you send a view-only link to, plus any agent you approve. You can turn a link off at any time.",
   ],
+  ["What can an AI agent see?", "Only the moodboards and projects you turn on in Settings › AI agents: their images and bento layout. Nothing else in your workspace."],
+  ["Can an agent change my moodboards?", "No. Access is read-only. An agent can look, never add, move or delete."],
+  [
+    "Which agents work with Depod?",
+    "Claude, Cursor, Claude Code and any app that supports MCP. Add the link and sign in to Depod to approve it, or use an access key.",
+  ],
+  ["Can I turn it off?", "Yes. Turn a board off, or revoke an agent or access key, any time in Settings › AI agents."],
+  ["Is it on every plan?", "Yes. AI agent access is on all plans, Free included."],
   ["Can I export without the Depod mark?", "Yes, on Pro, Team and Enterprise. Exports on Free carry a small Made with Depod mark."],
   ["Does it work on my phone?", "The canvas works on a computer. On your phone, leave your email and we'll send you the link for later."],
   [
@@ -55,6 +63,7 @@ export const privacy: LegalSection[] = [
     body: [
       "Your personal workspace is just for you. In a team workspace, everyone in the team can see its moodboards; owners decide who can edit.",
       "A share link gives a view-only copy to anyone who has it. You can turn it off at any time.",
+      "AI agents you connect can read only the moodboards and projects you turn on.",
     ],
   },
   {
